@@ -147,8 +147,14 @@ variables are set."
 ;; XXX Consider defcustom instead.
 (defvar pgqa-mode-prefix-key "\C-c")
 
+(defun pgqa-customize ()
+  (interactive)
+  (customize-group "pgqa" t))
+
 (defvar pgqa-mode-prefix-map
   (let ((map (make-sparse-keymap)))
+    (define-key map "+" '(menu-item "Customize" pgqa-customize
+				    :visible t))
     (define-key map "<" '(menu-item "Format Query" pgqa-format-query
 				    :visible t))
     (define-key map ">" '(menu-item "Parse Query" pgqa-parse

@@ -207,10 +207,10 @@ The formatted query should be sent to the standard output.
 @section Customization
 
 @noindent
-This section summarizes settings that affect SQL query formatting. You
-can use functions @kbd{M-x customize}, @kbd{M-x customize-option} or
-@kbd{M-x customize-group} to change these settings. They all belong to
-@code{pgqa} group.
+This section summarizes the settings that affect SQL query
+formatting. @kbd{C-c +} key sequence runs @code{pgqa-customize}
+command which opens a window containing the related customization
+settings.
 
 @noindent
 @code{pgqa-multiline-query} setting can effectively disable formatting
