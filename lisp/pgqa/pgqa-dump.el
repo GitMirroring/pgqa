@@ -216,13 +216,11 @@ indented."
   (let ((first-offset 0))
     ;; For the structured output, all top-level keywords except for the first
     ;; one need line break.
-    (if (and pgqa-multiline-query (null first))
-	(progn
-	  (pgqa-deparse-newline state 0)
-	  ;; No space in front of the keyword, even if the keyword does not
-	  ;; cause line break itself.
-	  (oset state next-space 0))
-      )
+    (when (and pgqa-multiline-query (null first))
+      (pgqa-deparse-newline state 0)
+      ;; No space in front of the keyword, even if the keyword does not cause
+      ;; line break itself.
+      (oset state next-space 0))
 
     ;; The first line of the deparsed query may be indented more than the rest
     ;; (see indent-estimate in pgqa-deparse).
@@ -252,12 +250,11 @@ indented."
 	  ;; Shorten the space so that the expression (most likely column
 	  ;; list) starts at the same position as the other expressions
 	  ;; (e.g. table list).
-	  (if (> first-offset 0)
-	      (progn
-		(setq nspaces (- nspaces first-offset))
-		;; Make sure at least one space is left.
-		(if (< nspaces 1)
-		    (setq nspaces 1))))
+	  (when (> first-offset 0)
+	    (setq nspaces (- nspaces first-offset))
+	    ;; Make sure at least one space is left.
+	    (if (< nspaces 1)
+		(setq nspaces 1)))
 
 	  (oset state next-space nspaces))
       )
