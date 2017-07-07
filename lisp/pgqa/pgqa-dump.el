@@ -246,7 +246,7 @@ indented."
 	  (setq nspaces (- (* indent-top-expr tab-width) (string-width keyword)))
 
 	  ;; Anything wrong about computation of indent-top-expr?
-	  (if (< nspaces 1)
+	  (if (and (null pgqa-clause-newline) (< nspaces 1))
 	      (error "indent-top-expr is too low"))
 
 	  ;; No extra space if the next text would exceed fill-column.
@@ -297,47 +297,53 @@ indented."
 
   (pgqa-dump-start node state)
   ;; For mutiline output, compute the first column for expressions.
-  ;;
-  ;; TODO Adjust when adding the missing keywords.
   (if pgqa-multiline-query
-      (let ((top-clauses)
-	    (max-width 0)
-	    (indent-expr))
-	(if (slot-boundp node 'target-expr)
-	    (push "SELECT" top-clauses))
+      (if pgqa-clause-newline
+	  ;; No need to separate the keyword from the clause using a space, so
+	  ;; no need to adjust indent-top-expr.
+	  (oset state indent-top-expr 1)
+	;; The additional space can affect indent-top-expr.
+	(progn
+	  ;; TODO Put the following into a separate function?
+	  (let ((top-clauses)
+		(max-width 0)
+		(indent-expr))
+	    (if (slot-boundp node 'target-expr)
+		(push "SELECT" top-clauses))
 
-	(if (slot-boundp node 'target-table)
-	    (push "UPDATE" top-clauses))
+	    (if (slot-boundp node 'target-table)
+		(push "UPDATE" top-clauses))
 
-	(if (slot-boundp node 'from-expr)
-	    (let ((fe (oref node from-expr)))
-	      (if (> (length (oref fe from-list)) 0)
-		  (push "FROM" top-clauses))
-	      (if (slot-boundp fe 'qual)
-		  (push "WHERE" top-clauses))
-	      ))
+	    (if (slot-boundp node 'from-expr)
+		(let ((fe (oref node from-expr)))
+		  (if (> (length (oref fe from-list)) 0)
+		      (push "FROM" top-clauses))
+		  (if (slot-boundp fe 'qual)
+		      (push "WHERE" top-clauses))
+		  ))
 
-	(if (slot-boundp node 'group-expr)
-	    (push "GROUP BY" top-clauses))
+	    (if (slot-boundp node 'group-expr)
+		(push "GROUP BY" top-clauses))
 
-	(if (slot-boundp node 'order-expr)
-	    (push "ORDER BY" top-clauses))
+	    (if (slot-boundp node 'order-expr)
+		(push "ORDER BY" top-clauses))
 
-	;; Find out the maximum length.
-	(dolist (i top-clauses)
-	  (let ((width (string-width i)))
-	    (if (> width max-width)
-		(setq max-width width))))
+	    ;; Find out the maximum length.
+	    (dolist (i top-clauses)
+	      (let ((width (string-width i)))
+		(if (> width max-width)
+		    (setq max-width width))))
 
-	;; At least one space must follow.
-	(setq max-width (1+ max-width))
+	    ;; At least one space must follow.
+	    (setq max-width (1+ max-width))
 
-	;; Round up to the nearest multiple of tab-width.
-	(setq max-width
-	      (+ max-width
-		 (- tab-width (% max-width tab-width))))
+	    ;; Round up to the nearest multiple of tab-width.
+	    (setq max-width
+		  (+ max-width
+		     (- tab-width (% max-width tab-width))))
 
-	(oset state indent-top-expr (/ max-width tab-width)))
+	    (oset state indent-top-expr (/ max-width tab-width))))
+	)
     )
 
   (let ((indent-clause))
