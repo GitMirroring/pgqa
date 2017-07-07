@@ -75,6 +75,13 @@ variables are set."
   :type 'boolean
 )
 
+(defcustom pgqa-clause-keyword-right nil
+  "If non-nil, the clause keyword (SELECT, FROM, WHERE, etc.) will be right
+aligned
+
+Can only be set if `pgqa-multiline-query' is set."
+  :type 'boolean)
+
 (defun pgqa-check-customizations ()
   "Throw `user-error' if value of any custom variable is illegal."
 

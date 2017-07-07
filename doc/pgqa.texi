@@ -369,6 +369,25 @@ set.
 
 @page
 @noindent
+If @code{pgqa-clause-keyword-right} is enabled, the clause keywords
+are right-aligned:
+
+@example
+         SELECT p.name, l.name, r.version, r.date
+           FROM projects AS p
+                JOIN
+                licenses AS l ON l.id = p.license_id
+                JOIN
+                releases AS r ON r.project_id = p.id
+          WHERE r.date <= '2012-06-30' AND p.name LIKE '%GNU%'
+       ORDER BY r.date, p.name
+@end example
+
+@noindent
+@code{pgqa-clause-keyword-right} requires @code{pgqa-multiline-query}
+to be set.
+
+@noindent
 @code{pgqa-multiline-operator} setting can help you understand complex
 expressions. If this is set, operator expressions are printed out in
 structured way --- exactly the way PGQA understands them:

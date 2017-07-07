@@ -213,7 +213,9 @@ indented."
 (defmethod pgqa-deparse-top-keyword ((state pgqa-deparse-state) keyword first)
   "Dump top-level keyword (SELECT, INSERT, FROM, WHERE, etc.)"
 
-  (let ((first-offset 0))
+  (let ((first-offset 0)
+	(nspaces))
+
     ;; For the structured output, all top-level keywords except for the first
     ;; one need line break.
     (when (and pgqa-multiline-query (null first))
@@ -229,13 +231,19 @@ indented."
 	      (- (oref state next-column)
 		 (* (oref state indent) tab-width))))
 
-    (pgqa-deparse-string state keyword
-			 (if pgqa-multiline-query 1 0))
+    (if (and pgqa-multiline-query
+	     ;; Make sure the clause is correctly indented.
+	     ;;
+	     ;; Right alignment of the clause keyword is also a reason to
+	     ;; compute the space, even though the clause might end up on a
+	     ;; new line. In such a case we'll simply put the space left from
+	     ;; the keyword.
+	     (or
+	      (null pgqa-clause-newline)
+	      pgqa-clause-keyword-right))
 
-    (if (and pgqa-multiline-query (null pgqa-clause-newline))
-	;; Ensure the appropriate space in front of the following expression.
-	(let* ((indent-top-expr (oref state indent-top-expr))
-	       (nspaces (- (* indent-top-expr tab-width) (string-width keyword))))
+	(let* ((indent-top-expr (oref state indent-top-expr)))
+	  (setq nspaces (- (* indent-top-expr tab-width) (string-width keyword)))
 
 	  ;; Anything wrong about computation of indent-top-expr?
 	  (if (< nspaces 1)
@@ -254,16 +262,31 @@ indented."
 	    (setq nspaces (- nspaces first-offset))
 	    ;; Make sure at least one space is left.
 	    (if (< nspaces 1)
-		(setq nspaces 1)))
+		(setq nspaces 1)))))
 
-	  (oset state next-space nspaces))
-      )
-    )
+    ;; If the clause keyword should be right-aligned, put the space in front
+    ;; of it. but leave 1 to be written between the keyword and the actual
+    ;; clause expression.
+    (when (and nspaces (> nspaces 1) pgqa-clause-keyword-right)
+      ;; If the clause should appear on the same line as the keyword, retain
+      ;; one space to separate them. If the clause starts at a new line, use
+      ;; the whole nspaces for the right alignment.
+      (let ((i (if pgqa-clause-newline 0 1)))
+	(while (< i nspaces)
+	  (pgqa-deparse-space state)
+	  (setq nspaces (1- nspaces)))))
+
+    (pgqa-deparse-string state keyword
+			 (if pgqa-multiline-query 1 0))
+
+    ;; Separate the clause from the keyword.
+    (if nspaces
+	(oset state next-space nspaces))
 
   (if pgqa-clause-newline
       ;; Avoid the single space that pgqa-dump of pgqa-operator class puts in
       ;; front of operators.
-      (oset state next-space 0))
+      (oset state next-space 0)))
   )
 
 ;; In this subclass the function does not need the `indent' argument - the
