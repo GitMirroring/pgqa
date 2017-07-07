@@ -429,4 +429,8 @@ ORDER BY
 @code{pgqa-multiline-operator} requires @code{pgqa-multiline-join}
 to be set.
 
+@noindent
+@code{pgqa-print-as} setting determines whether expression or table
+alias will be denoted by the @code{AS} keyword.
+
 @bye

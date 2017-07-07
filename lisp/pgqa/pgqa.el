@@ -82,6 +82,11 @@ aligned
 Can only be set if `pgqa-multiline-query' is set."
   :type 'boolean)
 
+(defcustom pgqa-print-as t
+  "If nn-nil, expression alias is denoted by the AS keyword."
+
+  :type 'boolean)
+
 (defun pgqa-check-customizations ()
   "Throw `user-error' if value of any custom variable is illegal."
 

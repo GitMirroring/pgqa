@@ -677,7 +677,8 @@ indented."
 
 (defmethod pgqa-dump ((node pgqa-from-list-entry-alias) state indent)
   "Turn alias into a string."
-  (pgqa-deparse-string state "AS" indent)
+  (if pgqa-print-as
+      (pgqa-deparse-string state "AS" indent))
   (pgqa-deparse-string state (oref node name) indent))
 
 (defmethod pgqa-dump ((node pgqa-sortgroup-expr) state indent)
@@ -1008,11 +1009,11 @@ indented."
   (pgqa-dump-start node state)
   (pgqa-dump (oref node expr) state indent)
 
-  (if (slot-boundp node 'alias)
-      (progn
-	(pgqa-deparse-string state "AS" indent)
-	(pgqa-deparse-string state (oref node alias) indent))
-    )
+  (when (slot-boundp node 'alias)
+    (if pgqa-print-as
+	(pgqa-deparse-string state "AS" indent))
+      (pgqa-deparse-string state (oref node alias) indent))
+
   (pgqa-dump-end node state))
 
 (provide 'pgqa-dump)
