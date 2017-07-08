@@ -117,6 +117,11 @@ Can only be set if `pgqa-multiline-query' is set."
       (if (null pgqa-clause-newline)
 	  (user-error "`pgqa-clause-item-newline' requires
 `pgqa-clause-newline'")))
+
+  (if pgqa-clause-keyword-right
+      (if (null pgqa-multiline-query)
+	  (user-error "`pgqa-clause-keyword-right' requires
+`pgqa-multiline-query'")))
 )
 
 ;; Markers and overlays let user interact with the query, so we refer to them
