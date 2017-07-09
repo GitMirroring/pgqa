@@ -367,7 +367,6 @@ ORDER BY
 @code{pgqa-join-newline} requires @code{pgqa-multiline-join} to be
 set.
 
-@page
 @noindent
 If @code{pgqa-clause-keyword-right} is enabled, the clause keywords
 are right-aligned:
@@ -387,6 +386,7 @@ are right-aligned:
 @code{pgqa-clause-keyword-right} requires @code{pgqa-multiline-query}
 to be set.
 
+@page
 @noindent
 @code{pgqa-multiline-operator} setting can help you understand complex
 expressions. If this is set, operator expressions are printed out in
