@@ -267,7 +267,7 @@ characters."
 	(list 'expr opsym 'expr))
   (setq action
 	(list 'make-instance
-	      (quote 'pgqa-operator)
+	      pgqa-operator
 	      :op op :args '(list $1 $3)
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
@@ -289,7 +289,7 @@ characters."
 	(list opsym 'expr))
   (setq action
 	(list 'make-instance
-	      (quote 'pgqa-operator)
+	      pgqa-operator
 	      :op op :args '(list $2)
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
@@ -306,7 +306,7 @@ characters."
 	(list 'expr opsym))
   (setq action
 	(list 'make-instance
-	      (quote 'pgqa-operator)
+	      pgqa-operator
 	      :op op :args '(list $1)
 	      :prec prec
 	      :postfix t
