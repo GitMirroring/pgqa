@@ -86,6 +86,9 @@ characters."
 (defvar pgqa-terminal-hash nil)
 
 ;; Precedence constants. Do not use the numbers directly.
+;;
+;; Note that these constants only find their way to the `pgqa-operator' class
+;; (for the sake of dump), not to parser.
 (defconst pgqa-precedence-cast		10)
 (defconst pgqa-precedence-uminus        9)
 (defconst pgqa-precedence-times         8)
@@ -259,9 +262,6 @@ characters."
   '(?\; ?. ?, ?* ?+ ?- ?) ?( ))
 
 ;; Create gramar rule for binary operator.
-;;
-;; XXX The function is actually used for operators having more than 2
-;; arguments (AND / OR) but I have no idea about suitable function name.
 (defun pgqa-create-binop-expr-rule (op opsym prec)
   (setq pattern
 	(list 'expr opsym 'expr))
