@@ -32,6 +32,17 @@
 
   "Class representing a generic node of SQL query tree.")
 
+;; Special node to carry information on region and markers of an operator
+;; string. As it's a subclass of pgqa-node, it can be processed by
+;; pgqa-setup-node-gui.
+(defclass pgqa-gui-node (pgqa-node)
+  (
+   )
+  )
+
+(defmethod pgqa-node-walk ((node pgqa-gui-node) walker context)
+  (funcall walker node context))
+
 (defclass pgqa-expr (pgqa-node)
   (
    (args :initarg :args)
@@ -70,14 +81,16 @@
     (set-marker-insertion-type m-start t)
     (set-marker-insertion-type m-end nil)
 
-    ;; Create an overlay and make it point at the node.
-    (setq o (make-overlay m-start m-end))
-    (overlay-put o 'node node)
-
-    ;; Keep track of both markers and overlay.
+    ;; Keep track of markers.
     (push m-start pgqa-query-markers)
     (push m-end pgqa-query-markers)
-    (push o pgqa-query-overlays)
+
+    ;; Create an overlay and make it point at the node. "GUI node" should not
+    ;; have overlay, see the comment of pgqa-set-node-face.
+    (unless (eq (eieio-object-class node) 'pgqa-gui-node)
+      (setq o (make-overlay m-start m-end))
+      (overlay-put o 'node node)
+      (push o pgqa-query-overlays))
 
     (oset node markers (vector m-start m-end)))
   )
@@ -86,30 +99,26 @@
 ;; we assign the face as text property, although cleanup would be simpler if
 ;; we assigned the face via overlay.
 (defun pgqa-set-node-face (node context)
-  (if (eq (eieio-object-class node) 'pgqa-operator)
-      (let ((op-node (oref node op-node)))
-	(if (and op-node (slot-boundp op-node 'markers))
-	    (let* ((m (oref op-node markers))
-		   (m-start (elt m 0))
-		   (m-end (elt m 1)))
-	      (put-text-property m-start m-end
-				 'font-lock-face 'pgqa-operator-face))
-	  )
+  (if (eq (eieio-object-class node) 'pgqa-gui-node)
+      (if (slot-boundp node 'markers)
+	  (let* ((m (oref node markers))
+		 (m-start (elt m 0))
+		 (m-end (elt m 1)))
+	    (put-text-property m-start m-end
+			       'font-lock-face 'pgqa-operator-face))
 	)
     )
   )
 
 ;; Remove the face added previously by pgqa-set-node-face.
 (defun pgqa-reset-node-face (node context)
-  (if (eq (eieio-object-class node) 'pgqa-operator)
-      (let ((op-node (oref node op-node)))
-	(if (and op-node (slot-boundp op-node 'markers))
-	    (let* ((m (oref op-node markers))
-		   (m-start (elt m 0))
-		   (m-end (elt m 1)))
-	      (remove-text-properties m-start m-end
-				 '(font-lock-face nil)))
-	  )
+  (if (eq (eieio-object-class node) 'pgqa-gui-node)
+      (if (slot-boundp node 'markers)
+	  (let* ((m (oref node markers))
+		 (m-start (elt m 0))
+		 (m-end (elt m 1)))
+	    (remove-text-properties m-start m-end
+				    '(font-lock-face nil)))
 	)
     )
   )
@@ -277,10 +286,11 @@
   (
    (op :initarg :op)
 
-   ;; Region info and marker of the operator string is stored separate so that
-   ;; access to the string remains straightforward.
-   (op-node :initarg :op-node
-	    :initform nil)
+   ;; Region info and marker of the operator string(s) is stored separate so
+   ;; that access to the string remains straightforward. Can be a single
+   ;; instance of pgqa-gui-node or list of those.
+   (gui :initarg :gui
+	:initform nil)
 
    (prec :initarg :prec
 	 :documentation "Operator precedence, for the sake of printing.")
@@ -294,8 +304,14 @@ operator. nil indicates it's a prefix operator.")
 
 (defmethod pgqa-node-walk ((node pgqa-operator) walker context)
   (pgqa-node-walk-list (oref node args) walker context)
-  (if (oref node op-node)
-      (funcall walker (oref node op-node) context))
+
+  (if (oref node gui)
+      ;; gui can be either a single instance of pgqa-gui-node or a list of
+      ;; them.
+      (let ((gui (oref node gui)))
+	(if (listp gui)
+	    (pgqa-node-walk-list gui walker context)
+	  (funcall walker gui context))))
   (funcall walker node context))
 
 (defclass pgqa-target-entry (pgqa-node)

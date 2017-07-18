@@ -204,6 +204,10 @@ characters."
 (defvar pgqa-operator-group-like
   '(OPGROUP-LIKE pgqa-precedence-like "LIKE"))
 
+;; Put BETWEEN into a separate group, for the sake of rule creation.
+(defvar pgqa-operator-group-between
+  '(OPGROUP-BETWEEN pgqa-precedence-like "BETWEEN"))
+
 (defvar pgqa-operator-group-cmp
   '(OPGROUP-CMP pgqa-precedence-cmp ">" "<" "=" "<=" ">=" "<>"))
 
@@ -222,7 +226,8 @@ characters."
 (defvar pgqa-operator-groups
   (list pgqa-operator-group-cast
 	pgqa-operator-group-times pgqa-operators-catalog
-	pgqa-operator-group-like pgqa-operator-group-cmp
+	pgqa-operator-group-like pgqa-operator-group-between
+	pgqa-operator-group-cmp
 	pgqa-operator-group-test pgqa-operator-group-not
 	pgqa-operator-group-and pgqa-operator-group-or))
 
@@ -262,9 +267,13 @@ characters."
   '(?\; ?. ?, ?* ?+ ?- ?) ?( ))
 
 ;; Create gramar rule for binary operator.
-(defun pgqa-create-binop-expr-rule (op opsym prec)
+;;
+;; Subclass of pgqa-operator can be passed in, otherwise it defaults to
+;; pgqa-operator.
+(defun pgqa-create-binop-expr-rule (op opsym prec expr-input
+				       &optional prec-nonterm)
   (setq pattern
-	(list 'expr opsym 'expr))
+	(list expr-input opsym expr-input))
   (setq action
 	(list 'make-instance
 	      pgqa-operator
@@ -272,8 +281,10 @@ characters."
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
 					   $region3 $3)
-	      :op-node '(pgqa-node :region (car $region2))))
-  (list pattern action))
+	      :gui '(pgqa-gui-node :region (car $region2))))
+  (if prec-nonterm
+      (list pattern prec-nonterm action)
+    (list pattern action)))
 
 ;; Create gramar rule for unary prefix operator.
 ;;
@@ -284,9 +295,9 @@ characters."
 ;; these - being all the user operators - have precedence different from
 ;; possibly confilicting core operators.)
 (defun pgqa-create-prefix-unop-expr-rule
-    (op opsym prec &optional prec-nonterm)
+    (op opsym prec expr-input &optional prec-nonterm)
   (setq pattern
-	(list opsym 'expr))
+	(list opsym expr-input))
   (setq action
 	(list 'make-instance
 	      pgqa-operator
@@ -294,16 +305,16 @@ characters."
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
 					   $region2 $2)
-	      :op-node '(pgqa-node :region (car $region1))))
+	      :gui '(pgqa-gui-node :region (car $region1))))
   (if prec-nonterm
       (list pattern prec-nonterm action)
     (list pattern action)))
 
 ;; Likewise, create a rule for postfix operator.
 (defun pgqa-create-postfix-unop-expr-rule
-    (op opsym prec)
+    (op opsym prec expr-input &optional prec-nonterm)
   (setq pattern
-	(list 'expr opsym))
+	(list expr-input opsym))
   (setq action
 	(list 'make-instance
 	      pgqa-operator
@@ -312,12 +323,16 @@ characters."
 	      :postfix t
 	      :region '(pgqa-union-regions $region1 $1
 					   $region2 $2)
-	      :op-node '(pgqa-node :region (car $region2))))
-  (list pattern action))
+	      :gui '(pgqa-gui-node :region (car $region2))))
+  (if prec-nonterm
+      (list pattern prec-nonterm action)
+    (list pattern action))
+  )
 
 ;; Create rules for given operator group and add them to the list which is
 ;; eventually used to generate the grammar.
-(defun pgqa-create-operator-rules (group result op-hash create-func)
+(defun pgqa-create-operator-rules (group result op-hash create-func
+					 expr-input &optional prec-nonterm)
   (let* ((gsym (car group))
 	 (rest (cdr group))
 	 (prec (car rest))
@@ -328,7 +343,10 @@ characters."
 	;; Use the same symbols that pgqa-terminal-hash should already
 	;; contain.
 	(setq sym (gethash op op-hash))
-	(setq rule (funcall create-func op sym prec))
+	(if prec-nonterm
+	    (setq rule (funcall create-func op sym prec expr-input
+				prec-nonterm))
+	  (setq rule (funcall create-func op sym prec expr-input)))
 	(push rule result)))
     )
   result
@@ -436,9 +454,15 @@ whichever is available."
 	(nonterm-assoc)
 	(rule-sublist-1)
 	(rule-sublist-2)
+	(rule-sublist-3)
+	(rule-sublist-4)
+	(rule-sublist-5)
+	(rule-sublist-6)
 	(terminals)
 	(expr-rules)
-	(nonterm-expr))
+	(expr-restr-rules)
+	(nonterm-expr)
+	(nonterm-expr-restr))
 
     (setq terminals (append pgqa-keyword-symbols pgqa-terminals-non-grouped
 			    '(NUMBER STRING SYMBOL)))
@@ -503,10 +527,13 @@ whichever is available."
 		   (pgqa-operator-group-symbols
 		    pgqa-operator-group-cmp pgqa-terminal-hash))
 
-	   (append '(nonassoc)
-		   ;; LIKE, etc.
+	   (append '(nonassoc PREC-BETWEEN)
+		   ;; LIKE, BETWEEN, etc.
 		   (pgqa-operator-group-symbols
-		    pgqa-operator-group-like pgqa-terminal-hash))
+		    pgqa-operator-group-like pgqa-terminal-hash)
+
+		   (pgqa-operator-group-symbols
+		    pgqa-operator-group-between pgqa-terminal-hash))
 
 	   ;; pg_operator catalog entries.
 	   ;;
@@ -522,14 +549,14 @@ whichever is available."
 	   ;; If operator is both binary and unary, don't add it here
 	   ;; again. It'd only cause Wisent warnings, but would have no impact
 	   ;; on the actual parsing.
-	   (append '(nonassoc PREC-CATALOG-UN-PRE)
+	   (append '(nonassoc)
 		   (pgqa-operator-group-symbols
 		    (pgqa-operator-group-excl
 		     pgqa-operator-group-cat-prefix pgqa-operator-group-cat-bin)
 		    pgqa-terminal-hash))
 
 	   ;; binary
-	   (append '(left PREC-CATALOG-BIN)
+	   (append '(left)
 		   (pgqa-operator-group-symbols
 		    pgqa-operator-group-cat-bin pgqa-terminal-hash))
 
@@ -562,99 +589,174 @@ whichever is available."
 	   )
 	  )
 
+    ;; Create rules for expressions. expr is a generic expression, expr-restr
+    ;; is one that can be used as an argument of "... BETWEEN ... AND ..."
+    ;; operator.
+    ;;
     ;; The rules are added to the beginning of the list, so high precedences
     ;; first.
+    ;;
+    ;; TODO Reconsider division into sublists, e.g. aren't there too many
+    ;; sublists?
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   pgqa-operator-group-cast rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   'pgqa-create-binop-expr-rule 'expr-restr))
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   pgqa-operator-group-times rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   'pgqa-create-binop-expr-rule 'expr-restr))
 
     ;; Asterisk can also be used as wildcard in object names, so handle it
     ;; separate from the pgqa-operator-group-times group. However the
     ;; precedence must match pgqa-operator-group-times.
-    (push (pgqa-create-binop-expr-rule "*" ?* pgqa-precedence-times)
+    (push (pgqa-create-binop-expr-rule "*" ?* pgqa-precedence-times
+				       'expr-restr)
 	  rule-sublist-1)
 
     ;; + and - can be used as unary operators, so they don't fit our concept of
     ;; groups. Create the rules separate.
-    (push (pgqa-create-binop-expr-rule "+" ?+ pgqa-precedence-add)
+    (push (pgqa-create-binop-expr-rule "+" ?+ pgqa-precedence-add
+				       'expr-restr)
 	  rule-sublist-1)
-    (push (pgqa-create-binop-expr-rule "-" ?- pgqa-precedence-add)
+    (push (pgqa-create-binop-expr-rule "-" ?- pgqa-precedence-add
+				       'expr-restr)
 	  rule-sublist-1)
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   ;; pg_operator - binary.
 	   pgqa-operator-group-cat-bin rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   'pgqa-create-binop-expr-rule 'expr-restr))
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   ;; pg_operator - unary prefix.
 	   pgqa-operator-group-cat-prefix rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-prefix-unop-expr-rule))
+	   'pgqa-create-prefix-unop-expr-rule 'expr-restr))
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   ;; pg_operator - unary postfix.
 	   pgqa-operator-group-cat-postfix rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-postfix-unop-expr-rule))
+	   'pgqa-create-postfix-unop-expr-rule 'expr-restr))
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
 	   ;; LIKE, ...
 	   pgqa-operator-group-like rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   'pgqa-create-binop-expr-rule 'expr-restr))
 
-    (setq rule-sublist-1
+    ;; Handle the special case of BETWEEN operator.
+    ;;
+    ;; expr-restr must be used as input so that there are not shift/reduce
+    ;; conflicts. For example, if the first argument was a logical AND
+    ;; operator, it should have higher precedence than the following BETWEEN
+    ;; (so that the argument is reduced before being passed to BETWEEN) but
+    ;; BETWEEN has higher precedence than AND in general.
+    ;;
+    ;; XXX It's not clear to me why postgres only has the 2nd argument
+    ;; restricted. Is that due to difference in conflict handling between
+    ;; bison and wisent?
+    (setq rule-sublist-2
+	  (list
+	   (list
+	    ;; Pattern.
+	    (list 'expr-restr
+		  (gethash "BETWEEN" pgqa-terminal-hash)
+		  'expr-restr
+		  (gethash "AND" pgqa-terminal-hash)
+		  'expr)
+
+	    [PREC-BETWEEN]
+
+	    ;; Action
+	    (list 'make-instance
+		  pgqa-operator
+		  :op "BETWEEN" :args '(list $1 $3 $5)
+		  :prec pgqa-precedence-like
+		  :region '(pgqa-union-regions $region1 $1
+					       $region5 $5)
+
+		  :gui '(list
+			 ;; The BETWEEN keyword.
+			 (pgqa-gui-node :region (car $region2))
+			 ;; The AND keyword.
+			 (pgqa-gui-node :region (car $region4)))
+		  )
+	    )
+	   )
+	  )
+
+    (setq rule-sublist-3
 	  (pgqa-create-operator-rules
 	   ;; >, <, etc.
-	   pgqa-operator-group-cmp rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   pgqa-operator-group-cmp rule-sublist-3 pgqa-terminal-hash
+	   'pgqa-create-binop-expr-rule 'expr-restr))
 
-    (setq rule-sublist-1
+    ;; Start a new sub-list so that we can't exclude the following rules from
+    ;; expr-restr.
+    (setq rule-sublist-4
           (pgqa-create-operator-rules
            ;; IS, ISNULL, NOTNULL
-           pgqa-operator-group-test rule-sublist-1 pgqa-terminal-hash
-           'pgqa-create-postfix-unop-expr-rule))
+           pgqa-operator-group-test rule-sublist-4 pgqa-terminal-hash
+           'pgqa-create-postfix-unop-expr-rule 'expr))
 
-    (setq rule-sublist-1
+    (setq rule-sublist-4
           (pgqa-create-operator-rules
            ;; NOT
-           pgqa-operator-group-not rule-sublist-1 pgqa-terminal-hash
-           'pgqa-create-prefix-unop-expr-rule))
+           pgqa-operator-group-not rule-sublist-4 pgqa-terminal-hash
+           'pgqa-create-prefix-unop-expr-rule 'expr))
 
-    (setq rule-sublist-1
+    (setq rule-sublist-4
 	  (pgqa-create-operator-rules
 	   ;; AND
-	   pgqa-operator-group-and rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   pgqa-operator-group-and rule-sublist-4 pgqa-terminal-hash
+	   'pgqa-create-binop-expr-rule 'expr))
 
-    (setq rule-sublist-1
+    (setq rule-sublist-4
 	  (pgqa-create-operator-rules
 	   ;; OR
-	   pgqa-operator-group-or rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule))
+	   pgqa-operator-group-or rule-sublist-4 pgqa-terminal-hash
+	   'pgqa-create-binop-expr-rule 'expr))
 
     ;; TODO Create a group for these as well, and possibly replace
     ;; rule-sublist-1 and rule-sublist-2 with a single list. (The API was not
     ;; generic enough when this part was being implemented.)
     (push (pgqa-create-prefix-unop-expr-rule "+" ?+ pgqa-precedence-uminus
-					     '[UMINUS])
-	  rule-sublist-2)
+					     'expr-restr '[UMINUS])
+	  rule-sublist-5)
     (push (pgqa-create-prefix-unop-expr-rule "-" ?- pgqa-precedence-uminus
-					     '[UMINUS])
-	  rule-sublist-2)
+					     'expr-restr '[UMINUS])
+	  rule-sublist-5)
 
-    (setq expr-rules
+    (setq rule-sublist-6
+	  '(
+	    ((NUMBER)
+	     (make-instance 'pgqa-number :value $1
+			    :region (pgqa-get-nonterm-region $region1 $1))
+	     )
 
+	    ((STRING)
+	     (make-instance 'pgqa-number :value $1
+			    :region (pgqa-get-nonterm-region $region1 $1))
+	     )
+
+	    ((sql-object)
+	     $1
+	     )
+	    )
+	  )
+
+    (setq expr-restr-rules
 	  (seq-concatenate
 	   'list
+
+	   rule-sublist-1
+	   rule-sublist-3
+	   rule-sublist-5
+	   rule-sublist-6
 
 	   ;; Function expression.
 	   '(
@@ -686,29 +788,26 @@ whichever is available."
 		l)
 	      )
 	     )
+	   )
+	  )
 
-	   rule-sublist-1
+    (setq nonterm-expr-restr
+	  (cons 'expr-restr expr-restr-rules))
 
+    ;; The rules not present in expr-restr-rules.
+    (setq expr-rules
+	  (seq-concatenate
+	   'list
+
+	   rule-sublist-4
 	   rule-sublist-2
+	   )
+	  )
 
-	   '(
-	     ((NUMBER)
-	      (make-instance 'pgqa-number :value $1
-			     :region (pgqa-get-nonterm-region $region1 $1))
-	      )
-
-	     ((STRING)
-	      (make-instance 'pgqa-number :value $1
-			     :region (pgqa-get-nonterm-region $region1 $1))
-	      )
-
-	     ((sql-object)
-	      $1
-	      )
-	     )
-	   ))
-
-    (setq nonterm-expr (cons 'expr expr-rules))
+    ;; Generic expression includes everything that matches expr-restr as
+    ;; well as logical operators and "BETWEEN ... AND ...". Thus the logical
+    ;; operators can accept any expressions, not only expr-restr.
+    (setq nonterm-expr (append '(expr ((expr-restr))) expr-rules))
 
     (setq grammar-list
 	  (append
@@ -1140,6 +1239,8 @@ whichever is available."
 
 	   (list nonterm-expr)
 
+	   (list nonterm-expr-restr)
+
 	   '(
 	     (sql-object
 	      ((SYMBOL)
@@ -1169,7 +1270,7 @@ whichever is available."
 	     ;; (error
 	     ;;  (progn "Error"))
 	     )
-	   ) ;; seq-concatenate
+	   )
 	  )
 
     (setq grammar-list

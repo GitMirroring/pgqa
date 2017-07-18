@@ -24,6 +24,15 @@
       ;; Temporarily set the slot to plain number.
       (oset node region (oref state buffer-pos))))
 
+;; The :gui slot can store either pgqa-gui-node or a list of these. This is a
+;; convenience routine so that caller does not have to care.
+(defun pgqa-dump-start-gui (node state)
+  (if (listp node)
+      (dolist (i node)
+	(pgqa-dump-start i state))
+    (pgqa-dump-start node state))
+  )
+
 (defun pgqa-dump-end (node state)
   (if (oref state buffer-pos)
       ;; Retrieve the start position stored by pgqa-dump-start and replace it
@@ -32,6 +41,14 @@
 	     (end (oref state buffer-pos))
 	     (region (vector start end)))
 	(oset node region region)))
+  )
+
+;; Counterpart of pgqa-dump-start-gui.
+(defun pgqa-dump-end-gui (node state)
+  (if (listp node)
+      (dolist (i node)
+	(pgqa-dump-end i state))
+    (pgqa-dump-end node state))
   )
 
 ;; `state' is an instance of `pgqa-deparse-state' class.
@@ -824,13 +841,14 @@ indented."
     (dolist (arg args)
       (let* ((parens (pgqa-child-op-needs-parens node arg))
 	     (state-backup)
-	     (arg-is-operator (eq (eieio-object-class arg) 'pgqa-operator))
+	     (arg-is-operator (object-of-class-p arg 'pgqa-operator))
 	     (arg-is-comma (and arg-is-operator (string= (oref arg op) ",")))
 	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
 	     ;; FROM list entry?
 	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
 	     (arg-multiline)
-	     (indent-arg indent))
+	     (indent-arg indent)
+	     (gui (oref node gui)))
 
 	(if arg-is-te
 	    (setq arg-multiline (pgqa-is-multiline-operator (oref arg expr)))
@@ -851,11 +869,24 @@ indented."
 	      (if omit-space
 	      	  (oset state next-space 0))
 
+	      ;; BETWEEN-AND operator has 2 keywords, and "gui" is a 2-element
+	      ;; list containing one node per keyword.
+	      (if (equal op "BETWEEN")
+		  (if (= i 1)
+		      (setq gui (car gui))
+		    (when (= i 2)
+		      (setq op "AND")
+		      (if gui
+			  (setq gui (car (cdr gui))))
+		      )
+		    )
+		)
+
 	      ;; Use pgqa-dump-start / pgqa-dump-end to mark set the region of
 	      ;; the operator string. This is needed so we can eventually
 	      ;; assign face to the string.
-	      (if (oref node op-node)
-		  (pgqa-dump-start (oref node op-node) state))
+	      (if gui
+		  (pgqa-dump-start gui state))
 
 	      (pgqa-deparse-string state op indent)
 
@@ -864,8 +895,9 @@ indented."
 	      (if is-cast
 		  (oset state next-space 0))
 
-	      (if (oref node op-node)
-		  (pgqa-dump-end (oref node op-node) state)))
+	      ;;(print (format "gui: %s" ()))
+	      (if gui
+		  (pgqa-dump-end gui state)))
 
 	  )
 
@@ -988,13 +1020,13 @@ indented."
 	      ;; TODO This part appears above for binary and unary prefix
 	      ;; operators. Move it into a new function
 	      ;; (pgqa-deparse-op-string?)
-	      (if (oref node op-node)
-		  (pgqa-dump-start (oref node op-node) state))
+	      (if (oref node gui)
+		  (pgqa-dump-start-gui (oref node gui) state))
 
 	      (pgqa-deparse-string state op indent)
 
-	      (if (oref node op-node)
-		  (pgqa-dump-end (oref node op-node) state))))
+	      (if (oref node gui)
+		  (pgqa-dump-end-gui (oref node gui) state))))
 
 	(setq i (1+ i))
 
