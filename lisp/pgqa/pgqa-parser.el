@@ -1357,11 +1357,9 @@ whichever is available."
     (user-error "%s" msg))
 )
 
-;; TODO Consider declaring and handling the parameters like fill-paragraph
-;; does (especially with REGION).
 (defun pgqa-parse (&optional text-only)
-  "Parse the SQL query contained in the buffer and bind result to \
-`pgqa-query-tree' variable. If the variable already contained another tree, \
+  "Parse the SQL query contained in the buffer and bind result to
+`pgqa-query-tree' variable. If the variable already contained another tree,
 it's replaced."
   (interactive)
 
@@ -1402,14 +1400,18 @@ it's replaced."
   (let ((result)
 	(start)
 	(end))
-    (if mark-active
-	(progn
-	  (setq start (region-beginning))
-	  (setq end (region-end))
-	  (deactivate-mark))
-      (progn
-	(setq start 0)
-	(setq end (point-max))))
+
+    ;; Make sure pgqa-last-region is valid.
+    (pgqa-set-region)
+
+    ;; pgqa-set-region should have been called by now.
+    (if pgqa-last-region
+	(let ((m-start (car pgqa-last-region))
+	      (m-end (car (cdr pgqa-last-region))))
+	  (setq start (marker-position m-start))
+	  (setq end (marker-position m-end)))
+      (setq start 0)
+      (setq end (point-max)))
 
     (setq-local query-tokens (simple-lex start end (current-buffer))))
 

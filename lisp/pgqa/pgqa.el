@@ -124,6 +124,10 @@ Can only be set if `pgqa-multiline-query' is set."
 `pgqa-multiline-query'")))
 )
 
+(defvar-local pgqa-last-region nil
+  "A list of two markers, pointing at the start and the end of the source text
+of the last processed query respectively.")
+
 ;; Markers and overlays let user interact with the query, so we refer to them
 ;; as GUI.
 (defvar-local pgqa-query-markers nil
@@ -522,6 +526,39 @@ dialect and concepts of query processing that PostgreSQL uses."
   ;; TODO Try to remove only the related item of the ring, or avoid cleaning
   ;; of the ring if no link to the buffer being killed is there.
   (setq kill-ring nil))
+
+(defun pgqa-set-region ()
+  "Update `pgqa-last-region' according to the current region."
+
+  ;; When looking for the source text, marked region has the highest
+  ;; precedence. If nothing is marked, the most recent region is used. If no
+  ;; region was marked so far, caller must be ready for pgqa-last-region to be
+  ;; nil.
+  (when mark-active
+    (let ((start (region-beginning))
+	  (end (region-end))
+	  (m-start)
+	  (m-end))
+
+      (deactivate-mark)
+
+      ;; Use the existing markers or create new ones.
+      (if pgqa-last-region
+	  (progn
+	    (setq m-start (car pgqa-last-region))
+	    (setq m-end (car (cdr pgqa-last-region))))
+	(setq m-start (make-marker))
+	(setq m-end (make-marker))
+	(setq pgqa-last-region (list m-start m-end))
+
+	;; The insertion type is not critical, but the following settings
+	;; seem to make the UI more convenient (user is expected to edit the
+	;; query between runs of pgqa-parse).
+	(set-marker-insertion-type m-start nil)
+	(set-marker-insertion-type m-end t))
+      (set-marker m-start start)
+      (set-marker m-end end)))
+  )
 
 (defun pgqa-format-query (&optional indent)
  "Format SQL query that the current buffer contains. If region is active,

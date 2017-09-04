@@ -122,11 +122,20 @@ back to the owning node object. Thus user can move point to arbitrary
 position of the query text and find out to which nodes of the query
 tree the position belongs --- see
 @uref{https://www.gnu.org/software/emacs/manual/html_node/elisp/Overlays.html#Overlays,
-Overlays in the Emacs Lisp documentation}.
+Overlays in the Emacs Lisp documentation}. Some of the overlays can
+have text properties set, typically @code{font-lock-face}.
 
 @noindent
-Some of the overlays can have text properties set, typically
-@code{font-lock-face}.
+If you only want to parse part of the buffer (the current buffer may
+contain some other text besides the SQL query that PGQA parser does
+not recognize, e.g. constructs of PL/pgSQL language), or if the buffer
+contains multiple queries, user can mark the query (i.e. put it into
+``region''). Thus the @code{pgqa-parse} command only processes the
+region contents.
+
+@noindent
+The region is remembered, so the there's no need to select the query
+again before the next run of @code{pgqa-parse}.
 
 @node    Query Formatting
 @chapter Query Formatting
@@ -159,18 +168,15 @@ If the command is called with a prefix argument N, then N is considered the
 desired TAB position and no estimate is calculated.
 
 @noindent
-If the current buffer contains some other text besides the SQL query that PGQA
-parser does not recognize (for example the query is inside PL/pgSQL
-procedure), or if the buffer contains multiple queries, user can mark the
-query (i.e. put it into ``region''). Thus the @code{pgqa-format-query} command
-only processes the region contents. Again, query position stays the same,
-except for possible adjustment of the indentation.
-
-@noindent
 If the region is used and the first line is preceded by at least one
 non-whitespace character, then the indentation is still estimated (or accepted
 as a prefix argument), but it's not applied to the first line. The idea is
 that user should know why the non-white character is there.
+
+@noindent
+As for query selection (region), @code{pgqa-format-query} behaves in
+the same way as @code{pgqa-parse}, i.e. the last region is used for
+the next executions until user performs a new selection.
 
 @noindent
 @code{pgqa-format-query} can (as long as autoloading is configured,
