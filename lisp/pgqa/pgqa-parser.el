@@ -29,6 +29,12 @@
   ;; TODO Get both character and line number from the parser state.
   (error "Unrecognized character"))
 
+;; SQL string must accept double apostrophe as well as double quotation mark.
+(define-lex-simple-regex-analyzer semantic-lex-string-sql
+  "Recognize SQL string."
+  "\\('\\([^']\\|\\(''\\)\\)*'\\)\\|\\(\"\\([^\"]\\|\\(\"\"\\)\\)*\"\\)"
+  'string)
+
 ;; Instead of semantic-lex-punctuation analyzer we use
 ;; semantic-lex-punctuation-multi, to cover multi-character operators.
 (define-lex-regex-analyzer semantic-lex-punctuation-multi
@@ -445,7 +451,7 @@ whichever is available."
     semantic-lex-newline
     semantic-lex-whitespace
     semantic-lex-symbol-or-keyword
-    semantic-lex-string
+    semantic-lex-string-sql
     semantic-lex-punctuation-multi
     semantic-lex-error)
 
