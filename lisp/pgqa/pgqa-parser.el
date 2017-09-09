@@ -1416,7 +1416,7 @@ it's replaced."
       (setq start (marker-position m-start))
       (setq end (marker-position m-end)))
 
-    (setq-local query-tokens (simple-lex start end (current-buffer))))
+    (setq-local query-tokens (simple-lex start end)))
 
   (setq result
 	(wisent-parse pgqa-automaton 'get-next-query-token
@@ -1483,6 +1483,7 @@ in front of each line."
 	 ;; and only if Emacs runs interactively.
 	 (text-only (or (null (equal major-mode 'pgqa-mode)) noninteractive))
 	 (query-start))
+
 
     ;; Markers and overlays can exist if user called pgqa-parse and
     ;; pgqa-deparse individually.
