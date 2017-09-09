@@ -1407,17 +1407,14 @@ it's replaced."
 	(start)
 	(end))
 
-    ;; Make sure pgqa-last-region is valid.
+    ;; Initialize or update pgqa-last-region.
     (pgqa-set-region)
 
-    ;; pgqa-set-region should have been called by now.
-    (if pgqa-last-region
-	(let ((m-start (car pgqa-last-region))
-	      (m-end (car (cdr pgqa-last-region))))
-	  (setq start (marker-position m-start))
-	  (setq end (marker-position m-end)))
-      (setq start 0)
-      (setq end (point-max)))
+    ;; Get the start and end positions.
+    (let ((m-start (car pgqa-last-region))
+	  (m-end (car (cdr pgqa-last-region))))
+      (setq start (marker-position m-start))
+      (setq end (marker-position m-end)))
 
     (setq-local query-tokens (simple-lex start end (current-buffer))))
 

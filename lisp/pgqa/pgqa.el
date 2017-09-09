@@ -527,38 +527,70 @@ dialect and concepts of query processing that PostgreSQL uses."
   ;; of the ring if no link to the buffer being killed is there.
   (setq kill-ring nil))
 
+;; This function should be called by all features that involve multiple
+;; consequent operations on the same part of the buffer. Therefore we set
+;; pgqa-last-region even if the whole buffer should be processed.
+;;
+;; XXX Consider narrowing.
 (defun pgqa-set-region ()
   "Update `pgqa-last-region' according to the current region."
 
-  ;; When looking for the source text, marked region has the highest
-  ;; precedence. If nothing is marked, the most recent region is used. If no
-  ;; region was marked so far, caller must be ready for pgqa-last-region to be
-  ;; nil.
-  (when mark-active
-    (let ((start (region-beginning))
-	  (end (region-end))
-	  (m-start)
-	  (m-end))
+  ;; TODO Finalize any processing that might use this region.
 
-      (deactivate-mark)
+  (let ((m-start)
+	(m-end))
+    ;; When looking for the source text, marked region has the highest
+    ;; precedence. If nothing is marked, the most recent region is used. If no
+    ;; region was marked so far, use the whole buffer.
+    ;;
+    ;; Since region-beginning / region-end can return either integer or mark,
+    ;; and since we want to avoid creating an extra mark in the latter case,
+    ;; the easiest way to handle the change is to create a new list of markers
+    ;; from scratch and delete the original one.
+    (if mark-active
+	(progn
+	  (let ((m))
+	    (setq m (region-beginning))
+	    (if (markerp m)
+		(setq m-start m)
+	      (setq m-start (make-marker))
+	      (set-marker m-start m))
+	    ;; Make the existing marker available for garbage collection.
+	    (when pgqa-last-region
+	      (setq m (car pgqa-last-region))
+	      (set-marker m nil))
 
-      ;; Use the existing markers or create new ones.
+	    (setq m (region-end))
+	    (if (markerp m)
+		(setq m-end m)
+	      (setq m-end (make-marker))
+	      (set-marker m-end m)))
+	    (when pgqa-last-region
+	      (setq m (car (cdr pgqa-last-region)))
+	      (set-marker m nil))
+
+	    (deactivate-mark))
+
+      ;; Mark is not active.
       (if pgqa-last-region
+	  ;; The previous selection should stay intact.
 	  (progn
 	    (setq m-start (car pgqa-last-region))
 	    (setq m-end (car (cdr pgqa-last-region))))
+	;; pgqa-last-region needs to be initialized.
 	(setq m-start (make-marker))
+	(set-marker m-start (point-min))
 	(setq m-end (make-marker))
-	(setq pgqa-last-region (list m-start m-end))
+	(set-marker m-end (point-max))))
 
-	;; The insertion type is not critical, but the following settings
-	;; seem to make the UI more convenient (user is expected to edit the
-	;; query between runs of pgqa-parse).
-	(set-marker-insertion-type m-start nil)
-	(set-marker-insertion-type m-end t))
-      (set-marker m-start start)
-      (set-marker m-end end)))
-  )
+    ;; The insertion type is such that inserted text stays within the markers
+    ;; even if they are at the beginning and the end of the buffer
+    ;; respectively.
+    (set-marker-insertion-type m-start nil)
+    (set-marker-insertion-type m-end t)
+
+    ;; Update pgqa-last-region.
+    (setq pgqa-last-region (list m-start m-end))))
 
 (defun pgqa-format-query (&optional indent)
  "Format SQL query that the current buffer contains. If region is active,
