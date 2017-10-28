@@ -385,7 +385,7 @@ characters."
 (defvar-local pgqa-parse-error nil
   "Has the last parsing ended up with an error?")
 
-(defun pgqa-get-nonterm-region-pos(region node start)
+(defun pgqa-get-region-pos(region node start)
   "Retrieve start or end position from $regionN Wisent variable or from node,
 whichever is available."
   (if noninteractive
@@ -406,15 +406,15 @@ whichever is available."
   (if noninteractive
       nil
     (vector
-     (pgqa-get-nonterm-region-pos region-1 node-1 t)
-     (pgqa-get-nonterm-region-pos region-2 node-2 nil))))
+     (pgqa-get-region-pos region-1 node-1 t)
+     (pgqa-get-region-pos region-2 node-2 nil))))
 
-;; Get the region in list format from a single nonterm.
-(defun pgqa-get-nonterm-region(region node)
+;; Get the region in vector format from a single nonterm.
+(defun pgqa-get-region(region node)
   (if noninteractive
       nil
-    (list (pgqa-get-nonterm-region-pos region node t)
-	  (pgqa-get-nonterm-region-pos region node nil))))
+    (vector (pgqa-get-region-pos region node t)
+	  (pgqa-get-region-pos region node nil))))
 
 (defun pgqa-init-parser ()
   (setq pgqa-keyword-hash (make-hash-table :test 'equal))
@@ -741,12 +741,12 @@ whichever is available."
 	  '(
 	    ((NUMBER)
 	     (make-instance 'pgqa-number :value $1
-			    :region (pgqa-get-nonterm-region $region1 $1))
+			    :region (pgqa-get-region $region1 $1))
 	     )
 
 	    ((STRING)
 	     (make-instance 'pgqa-number :value $1
-			    :region (pgqa-get-nonterm-region $region1 $1))
+			    :region (pgqa-get-region $region1 $1))
 	     )
 
 	    ((sql-object)
@@ -844,7 +844,7 @@ whichever is available."
 			      ;; $1 should be instance of pgqa-expr, with
 			      ;; comma operator as the single arg.
 			      :target-expr (car (oref $1 args))
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((select-expr from-expr)
@@ -894,7 +894,7 @@ whichever is available."
 		      (make-instance 'pgqa-from-expr
 				     :from-list nil
 				     :qual (car (oref $3 args))
-				     :region (pgqa-get-nonterm-region
+				     :region (pgqa-get-region
 					      nil $3))))
 		 (make-instance 'pgqa-query :kind "UPDATE"
 				:target-expr (car (oref $2 args))
@@ -968,7 +968,7 @@ whichever is available."
 			      :op ","
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((target-list ?, target-entry)
@@ -989,7 +989,7 @@ whichever is available."
 	     (target-entry
 	      ((expr)
 	       (make-instance 'pgqa-target-entry :expr $1
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ;; TODO Use pgqa-alias and adjust both pgqa-dump and
@@ -1105,7 +1105,7 @@ whichever is available."
 	      ((sql-object)
 	       (make-instance 'pgqa-from-list-entry :kind "table"
 			      :args (list $1)
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object from-list-entry-alias)
@@ -1160,7 +1160,7 @@ whichever is available."
 	      ((SYMBOL)
 	       (make-instance 'pgqa-from-list-entry-alias
 			      :name $1
-			      :region (pgqa-get-nonterm-region $region1 nil))
+			      :region (pgqa-get-region $region1 nil))
 	       )
 
 	      ((AS SYMBOL)
@@ -1228,7 +1228,7 @@ whichever is available."
 			      :op ","
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((expr-list ?, expr)
@@ -1251,7 +1251,7 @@ whichever is available."
 	     (sql-object
 	      ((SYMBOL)
 	       (make-instance 'pgqa-obj :args (list $1)
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object ?. SYMBOL)
@@ -1263,7 +1263,7 @@ whichever is available."
 
 	      ((?*)
 	       (make-instance 'pgqa-obj :args (list $1)
-			      :region (pgqa-get-nonterm-region $region1 $1))
+			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object ?. ?*)
