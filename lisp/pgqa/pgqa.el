@@ -176,6 +176,10 @@ of the last processed query respectively.")
   (let ((map (make-sparse-keymap)))
     (define-key map "+" '(menu-item "Customize" pgqa-customize
 				    :visible t))
+    (define-key map "{" '(menu-item "Query To String" pgqa-query-to-string
+				    :visible t))
+    (define-key map "}" '(menu-item "String To Query" pgqa-string-to-query
+				    :visible t))
     (define-key map "<" '(menu-item "Format Query" pgqa-format-query
 				    :visible t))
     (define-key map ">" '(menu-item "Parse Query" pgqa-parse
@@ -270,6 +274,11 @@ of the last processed query respectively.")
 (defface pgqa-operator-face
   '((t :foreground "red1"))
   "`pgqq-mode' face used to highlight SQL operators and functions."
+  :group 'pgqa)
+
+(defface pgqa-sql-string-insertion-face
+  '((t :foreground "yellow"))
+  "`pgqq-mode' face used to highlight SQL string insertions."
   :group 'pgqa)
 
 ;; TODO Make sure the funcion can also turn the mode off.
@@ -535,8 +544,6 @@ dialect and concepts of query processing that PostgreSQL uses."
 (defun pgqa-set-region ()
   "Update `pgqa-last-region' according to the current region."
 
-  ;; TODO Finalize any processing that might use this region.
-
   (let ((m-start)
 	(m-end))
     ;; When looking for the source text, marked region has the highest
@@ -608,7 +615,27 @@ from first position of the query."
 
  ;; Don't set markers during parsing.
  (pgqa-parse t)
- (pgqa-deparse indent))
+
+ (if (> (length pgqa-sql-string-insertions) 0)
+     ;; Make nodes aware of insertions. The insertion positions will need to
+     ;; be adjusted during the actual formatting.
+     (pgqa-assign-insertions-to-nodes
+      pgqa-query-tree
+      (vector pgqa-sql-string-insertions)))
+
+ (pgqa-deparse indent nil)
+
+ (when (> (length pgqa-sql-string-insertions) 0)
+   ;; Adjust start and end position of each insertion so it matches the
+   ;; formatted query. Since insertions should not be used neither outside
+   ;; pgqa-mode nor in the interactive mode, we assume that
+   ;; pgqa-setup-query-gui has been run, so the start positions of nodes have
+   ;; been fixed.
+   (pgqa-adjust-insertions pgqa-query-tree)
+
+   ;; Set the insertion face.
+   (pgqa-set-sql-string-insertion-face))
+ )
 
 (defun pgqa-format-query-batch ()
   "Read SQL query from the standard input, format it and write it to the
@@ -625,5 +652,391 @@ batch mode"))
     (pgqa-parse)
     (setq state (pgqa-deparse-batch))
     (princ (oref state result))))
+
+(defvar-local pgqa-sql-string-lexer-inited nil)
+
+;; A list of `pgqa-query-string-insertion' instances.
+(defvar-local pgqa-sql-string-insertions nil)
+
+(defun pgqa-set-sql-string-insertion-face ()
+  "Add face to the existing SQL string insertions."
+
+  (dolist (insertion pgqa-sql-string-insertions)
+    (let ((m-start (oref insertion start))
+	  (m-end (oref insertion end)))
+      ;; Create an overlay that ensures highlighting of the insertion and make
+      ;; the insertion object aware of it for cleanup purposes.
+      (setq o (make-overlay m-start m-end))
+      ;; Although text properties may replace the overlays for highlighting in
+      ;; general (for performance purposes), the overlays are indispensable
+      ;; here. The point is that user might want to edit the insertion text
+      ;; before parsing / formatting. That includes adding text at the
+      ;; beginning / end of the insertion. Overlay seems to be the only means
+      ;; to ensure that the added text also has the insertion face.
+      (overlay-put o 'font-lock-face 'pgqa-sql-string-insertion-face)
+      (oset insertion overlay o))
+    )
+  )
+
+(defun pgqa-reset-sql-string-insertion-face ()
+  "Remove face from the existing SQL string insertions."
+
+  (dolist (insertion pgqa-sql-string-insertions)
+    (let ((m-start (oref insertion start))
+	  (m-end (oref insertion end))
+	  (o))
+      (setq o (oref insertion overlay))
+      (delete-overlay o))
+    )
+  )
+
+(defun pgqa-delete-sql-string-insertions ()
+  "Remove the existing SQL string insertions."
+
+  ;; Remove the face until we forget where they were set.
+  (pgqa-reset-sql-string-insertion-face)
+
+  ;; Make the markers available for garbage collection.
+  (dolist (insertion pgqa-sql-string-insertions)
+    (let ((m-start (oref insertion start))
+	  (m-end (oref insertion end)))
+      (set-marker m-start nil)
+      (set-marker m-end nil)))
+
+  ;; Do the same for the list itself.
+  (setq pgqa-sql-string-insertions nil))
+
+;; `insertions' is a single-element array that contains the actual list of
+;; insertions, ordered by buffer position. Once the first insertion gets
+;; processed (i.e. the first node not contained in it is reached), the list is
+;; replaced with a new one that starts with the 2nd element, etc.
+(defun pgqa-assign-insertions-to-nodes (query insertions)
+  "Assign an insertion key to each node that is contained in the insertion"
+  (pgqa-node-walk query 'pgqa-assign-insertion-to-node insertions))
+
+(defun pgqa-assign-insertion-to-node (node context)
+  "Assign an insertion key to a single node if matching insertion exists."
+  (let* ((container context)
+	 (search t)
+	 (insertions)
+	 (insertion)
+	 (region)
+	 (reg-start)
+	 (reg-end)
+	 (ins-start)
+	 (ins-end))
+
+    ;; The node should not have the insertion assigned so far.
+    (cl-assert (null (oref node insertion)))
+
+    (setq region (oref node region))
+    (setq node-start (elt region 0))
+    (setq node-end (elt region 1))
+
+    ;; While searching for the next possibly useful insertion we rely on the
+    ;; fact that consecutive calls of this function should generate
+    ;; non-decreasing sequence of node-start values. Thus if we move to the
+    ;; next insertion we don't have to worry that the previous one can still
+    ;; match any node to come.
+    (while search
+      (setq insertions (aref container 0))
+      (if insertions
+	  (progn
+	    (setq insertion (car insertions))
+	    (setq ins-end (oref insertion end))
+	    (if (< ins-end node-start)
+		;; This insertion cannot affect this node as well as any
+		;; following. Move to the next one and make the new list
+		;; available for the next call(s).
+		(progn
+		  (setq insertions (cdr insertions))
+		  (aset container 0 insertions))
+	      ;; This insertion does overlap with the node, so exit the loop
+	      ;; and check.
+	      (setq search nil)))
+	;; All insertions are processed, exit the loop.
+	(setq search nil)))
+
+    (when insertions
+      (setq ins-start (oref insertion start))
+      ;; Assign the insertion to the node if the whole node is contained in
+      ;; it.
+      (if (and (>= node-start ins-start) (<= node-end ins-end))
+	  (oset node insertion insertion)))))
+
+(defun pgqa-adjust-insertions (query)
+  "Update start and end positions of insertions according to
+  just-formatted query."
+
+  (let ((context (vector nil)))
+    (pgqa-node-walk query 'pgqa-adjust-insertion context)))
+
+;; context contains the insertion key of the previous node. It's pased a as
+;; single-element vector so it can be used as both input and output argument
+;;
+;; Like in pgqa-assign-insertion-to-node we rely on node start position to be
+;; non-decreasing sequence throughout the recursion.
+(defun pgqa-adjust-insertion (node context)
+  "Update start and end posiiton of a single insertion according
+  to just-formatted query."
+
+  (let ((cur (oref node insertion))
+	(cur-start)
+	(cur-end)
+	(prev (elt context 0))
+	(node-markers)
+	(node-start)
+	(node-end))
+    (when cur
+      (setq node-markers (oref node markers))
+      (setq node-start (elt node-markers 0))
+      (setq node-end (elt node-markers 1))
+      (setq cur-start (oref cur start))
+      (setq cur-end (oref cur end))
+      (if (and (null prev) (eq cur prev))
+	  ;; The same insertion as the previous node had. Only update the end
+	  ;; marker.
+	  (set-marker cur-end (marker-position node-end))
+	(progn
+	  ;; A different insertion from that of the previous node. Set both
+	  ;; start and end position of the insertion as we don't know if the
+	  ;; next node will reference this insertion.
+	  (set-marker cur-start (marker-position node-start))
+	  (set-marker cur-end (marker-position node-end)))
+	)
+      )
+    ;; Store the current insertion. This will become prev for the next node.
+    (aset context 0 cur))
+  )
+
+(defun pgqa-string-to-query ()
+  "Functions written in the PL/pgSQL procedural language sometimes construct SQL
+query by concatenating string constants and string variables. This function
+extracts such a query from the containing string so it can be processed
+further."
+
+  (interactive)
+
+  ;; The feature would be difficult to use without markers and overlays. See
+  ;; text-only variable in query-deparse.
+  (if (or (null (equal major-mode 'pgqa-mode)) noninteractive)
+      ("pgqa-stri1ng-to-query cannot be used outside pgqa-mode or
+      in batch mode."))
+
+  ;; Cleane up the existing insertions, e.g. after having getting back to the
+  ;; string via Undo.
+  (if (> (length pgqa-sql-string-insertions) 0)
+      (pgqa-delete-sql-string-insertions))
+
+  ;; Initialize the lexer if not done yet.
+  (unless pgqa-sql-string-lexer-inited
+    (define-lex-regex-analyzer
+      pgqa-sql-concat-lexer
+      "Detect any unrecognized character."
+      "||"
+      (error "Unrecognized token"))
+
+    (define-lex-simple-regex-analyzer
+      pgqa-sql-concat-lexer
+      "Recognize SQL concatenation operator."
+      "||"
+      'concat)
+
+    (define-lex-regex-analyzer
+      pgqa-sql-string-lexer-error
+      "Detect any unrecognized character."
+      "."
+      (error "Unrecognized token"))
+
+    (define-lex
+      pgqa-sql-string-lexer
+      "Lexer responsible for tokenization of a query in the form of
+SQL string."
+
+      ;; Expect the query as mixture of strings and symbols,
+      ;; separaated by the SQL concatenation operator (||).
+      semantic-lex-ignore-comments
+      semantic-lex-ignore-whitespace
+      semantic-lex-ignore-newline
+      semantic-lex-string-sql
+      pgqa-sql-concat-lexer
+      semantic-lex-symbol-or-keyword
+      pgqa-sql-string-lexer-error)
+
+    (semantic-lex-init)
+    (setq pgqa-sql-string-lexer-inited t))
+
+
+  ;; Initialize or update pgqa-last-region.
+  (pgqa-set-region)
+
+  (let ((start)
+	(end)
+	(tokens)
+	(token-kind)
+	(ntokens)
+	(i 0)
+	(is-concat)
+	(prev-concat)
+	(positions)
+	(pos-start)
+	(pos-end)
+	(pos-query)
+	(str)
+	(str-width)
+	(nremoved 0)
+	(query ""))
+
+    ;; Get the start and end positions wherever it's available.q
+    (let ((m-start (car pgqa-last-region))
+	  (m-end (car (cdr pgqa-last-region))))
+      (setq start (marker-position m-start))
+      (setq end (marker-position m-end)))
+
+    (setq tokens (pgqa-sql-string-lexer start end))
+    (setq ntokens (length tokens))
+
+    ;; Keep track of the position within the query being created. This is
+    ;; needed to setup insertion markers.
+    (setq pos-query start)
+
+    (dolist (token tokens)
+      (setq token-kind (car token))
+      (setq positions (cdr token))
+
+      ;; The positions need to reflect replacement of double quotations with
+      ;; single ones.
+      (setq pos-start (- (car positions) nremoved))
+      (setq pos-end (- (cdr positions) nremoved))
+
+      ;; Replace double apostrophes / quotation marks with single ones. Do not
+      ;; touch tokens consisting of 2 apostrophes --- these represent empty
+      ;; string and would get broken by this step.
+      (when (> (- pos-end pos-start) 2)
+	(goto-char pos-start)
+	(while (search-forward "''" pos-end t)
+	  (replace-match "'" nil t)
+	  (setq nremoved (1+ nremoved))
+	  (setq pos-end (1- pos-end)))
+	)
+
+      (setq str (buffer-substring-no-properties pos-start pos-end))
+
+      ;; The concatenation operator will not appear in the query, so it does
+      ;; not affect pos-query.
+      (if (eq (car token) 'concat)
+	  (setq str-width 0)
+	(setq str-width (- pos-end pos-start)))
+
+      ;; We cannot check correctness of the query itself right now, but some
+      ;; obviously wrong cases can be excluded immediately.
+      (if (and (eq i 0) (eq token-kind 'concat))
+	  (user-error "The query string must not start with ||")
+	(if (and (eq i (1- ntokens)) (eq token-kind 'concat))
+	    (user-error "The query string must not end with ||")))
+
+      ;; Check if the string components are interleaved with concatenation
+      ;; operators.
+      (setq is-concat (eq token-kind 'concat))
+      (when (and is-concat prev-concat)
+	(goto-char pos-start)
+	(user-error "Two consecutive || operators found"))
+      (when (and (> i 0) (null is-concat) (null prev-concat))
+	(goto-char pos-start)
+	(user-error "Missing || operator"))
+      (setq prev-concat is-concat)
+
+      ;; Concatenate the parts, omitting the concatenation operators
+      ;; themselves.
+      (unless (eq (car token) 'concat)
+	;; We're not interested in the apostrophes.
+	(when (eq token-kind 'string)
+	  ;; The apostrophes should always be there.
+	  (cl-assert (>= (length str) 2))
+	  (setq str (substring str 1 -1))
+	  ;; Adjust str-width accordingly.
+	  (setq str-width (- str-width 2)))
+
+	;; Create an object representing the insertion.
+	(when (eq token-kind 'symbol)
+	  (let ((insertion))
+	    ;; The start and end position needs to reflect the position of the
+	    ;; insertion in the new query, as opposed to the token positions
+	    ;; in the source string.
+	    (setq insertion (make-instance
+			     'pgqa-query-string-insertion
+			     :key str
+			     :start pos-query
+			     :end (+ pos-query str-width)))
+	    ;; Addition to the end of the list is more expensive than addition
+	    ;; to the beginning, but the insertions must be ordered by buffer
+	    ;; position, see `pgqa-assign-insertions-to-nodes'.
+	    (setq pgqa-sql-string-insertions
+		  (append pgqa-sql-string-insertions (list insertion))))
+	  )
+
+	(setq query (concat query str)))
+      (setq pos-query (+ pos-query str-width))
+      (setq i (1+ i)))
+
+    ;; Finally replace the string with the contained query.
+    (atomic-change-group
+      (setq end (- end nremoved))
+      (delete-region start end)
+
+      (save-excursion
+	(goto-char start)
+	(insert query))
+
+      (dolist (insertion pgqa-sql-string-insertions)
+	;; Now that we're done with changes of the buffer text, turn integer
+	;; positions into markers (text replacement seems to break the
+	;; contained markers).
+	(let ((m-start)
+	      (m-end))
+	  (setq m-start (make-marker))
+	  (set-marker m-start (oref insertion start))
+	  (oset insertion start m-start)
+
+	  (setq m-end (make-marker))
+	  (set-marker m-end (oref insertion end))
+	  (oset insertion end m-end)
+
+	  ;; User might want to edit the insertions before the query gets
+	  ;; parsed. The following settings should make it easier.
+	  (set-marker-insertion-type m-start nil)
+	  (set-marker-insertion-type m-end t))
+	)
+
+      ;; Set face of the insertions.
+      (pgqa-set-sql-string-insertion-face))
+    )
+  )
+
+(defun pgqa-query-to-string (&optional indent)
+  "Convert query to SQL string which can be used to execute the query from
+PL/pgSQL procedure. If some parts of the query are marked as string variables
+of the procedural language (i.e. insertions), these will appear separated from
+other parts of the query parts by SQL concatenation operator."
+
+  (interactive "P")
+
+  ;; Most of these steps have the same rationale like in pgqa-format-query.
+  (pgqa-check-customizations)
+  (pgqa-parse t)
+
+  (if (> (length pgqa-sql-string-insertions) 0)
+      ;; Make nodes aware of insertions. The insertion positions will need to
+      ;; be adjusted during the actual formatting.
+      (pgqa-assign-insertions-to-nodes
+       pgqa-query-tree
+       (vector pgqa-sql-string-insertions)))
+
+  ;; Turn the query into a string and quote it so it can be treated as an SQL
+  ;; string.
+  (pgqa-deparse indent t)
+
+  ;; Cleanup.
+  (pgqa-delete-sql-string-insertions))
 
 (provide 'pgqa)

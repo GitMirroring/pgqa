@@ -745,7 +745,7 @@ whichever is available."
 	     )
 
 	    ((STRING)
-	     (make-instance 'pgqa-number :value $1
+	     (make-instance 'pgqa-string :value $1
 			    :region (pgqa-get-region $region1 $1))
 	     )
 
@@ -1389,6 +1389,11 @@ it's replaced."
     ;; so text-only does not matter here.
     (pgqa-reset-query-faces pgqa-query-tree)
 
+    ;; Umark SQL string insertions if there are any. XXX Consider adding
+    ;; parse-only argument to this function to indicate that no formatting
+    ;; will take place. In such a case we wouldn't have to remove the faces.
+    (pgqa-reset-sql-string-insertion-face)
+
     ;; Always delete the GUI, to avoid memory leakage (especially with respect
     ;; to markers). Also regardless text-only.
     (pgqa-delete-query-gui)
@@ -1431,7 +1436,8 @@ it's replaced."
     (if (null text-only)
 	(progn
 	  (pgqa-setup-query-gui result nil)
-	  (pgqa-set-query-faces result))
+	  (pgqa-set-query-faces result)
+	  (pgqa-set-sql-string-insertion-face))
       ;; Except for batch mode, the query should always have the markers
       ;; set. This is important so that we know at which position deparsing
       ;; should start.
@@ -1452,14 +1458,14 @@ it's replaced."
     (setq pgqa-query-tree result))
   )
 
-(defun pgqa-deparse (&optional indent)
+(defun pgqa-deparse (indent quoted)
   "Turn the tree stored in buffer-local variable `pgqa-query-tree' into text
 and replace contents of the owning buffer with it.
 
-The optional prefix argument INDENT tells how much should the query be
-indented. If it's passed, then INDENT times `tab-width' spaces are inserted
-in front of each line."
-  (interactive "P")
+INDENT tells how much should the query be indented. INDENT times `tab-width'
+spaces are inserted in front of each line.
+
+If QUOTED is non-nil, the query is quoted as an SQL string."
 
   (if (not pgqa-query-tree)
       (user-error "No query has been parsed so far."))
@@ -1597,15 +1603,27 @@ in front of each line."
       ;;
       ;; 0 is passed for indent, as the base indentation of the query is
       ;; contained in (oref state indent).
-      (pgqa-dump pgqa-query-tree state 0)
+      ;;
+      ;; if user expects SQL string, pass the context containing the last SQL
+      ;; insertion seen. pgqa-dump-maybe-insertion can adjust it so that the
+      ;; information is available for other nodes.
+      (pgqa-dump pgqa-query-tree state 0
+		 (if quoted (make-instance 'pgqa-string-to-query-context)))
 
       (delete-region start end)
 
       (save-excursion
 	(goto-char start)
-	(insert (oref state result))
 
-	(when (null text-only)
+	(let ((result (oref state result)))
+	  (if quoted
+	      (setq result (format "'%s'" result)))
+	  (insert result))
+
+	;; The GUI is not appropriate outside the PGQA mode. Neither does it
+	;; make sense if the whole output should be an SQL string (string has
+	;; its own face in the PGQA mode).
+	(when (null (or text-only quoted))
 	  ;; Add markers and overlays. (Deletion performed unconditionally
 	  ;; above as we have no information if the existing buffer contents
 	  ;; contained those objects.)
@@ -1628,7 +1646,7 @@ in front of each line."
   (unless indent
     (setq indent 0))
   (setq state (pgqa-init-deparse-state indent 0 t nil))
-  (pgqa-dump pgqa-query-tree state 0)
+  (pgqa-dump pgqa-query-tree state 0 nil)
   state)
 
 (provide 'pgqa-parser)

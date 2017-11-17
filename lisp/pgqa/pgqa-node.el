@@ -28,6 +28,12 @@
     :initarg :markers
     :documentation "Start and end position in the form of a marker."
     )
+
+   (insertion
+    :initarg :insertion
+    :initform nil
+    :documentation "An instance of `pgqa-query-string-insertion' if assigned."
+    )
    )
 
   "Class representing a generic node of SQL query tree.")
@@ -252,6 +258,16 @@
       (pgqa-node-walk (oref node args) walker context))
   (funcall walker node context))
 
+;; String constant.
+(defclass pgqa-string (pgqa-node)
+  (
+   (value :initarg :value)
+   )
+  "A String.")
+
+(defmethod pgqa-node-walk ((node pgqa-string) walker context)
+  (funcall walker node context))
+
 ;; Number is currently stored as a string - should this be changed?
 (defclass pgqa-number (pgqa-node)
   (
@@ -324,5 +340,28 @@ operator. nil indicates it's a prefix operator.")
 (defmethod pgqa-node-walk ((node pgqa-target-entry) walker context)
   (pgqa-node-walk (oref node expr) walker context)
   (funcall walker node context))
+
+(defclass pgqa-query-string-insertion ()
+  (
+   ;; The inserted string is used as a key.
+   (key :initarg :key)
+   ;; Where in the buffer the insertion starts and ends.
+   (start :initarg :start)
+   (end :initarg :end)
+   (overlay :initarg :overlay))
+
+  "If the input query has the form of SQL string, it can consist of parts
+concatenated using the SQL concatenation operator (||). Each part is either an
+SQL string or an insertion. For example, if PL/pgSQL language is used to
+construct the query string, then PL/pgSQL variable representing part of the
+string is the insertion.")
+
+(defclass pgqa-string-to-query-context ()
+  (
+   (last-insertion :initarg :last-insertion
+		   :initform nil)
+   )
+
+  "Input / output for `pgqa-dump-maybe-insertion'")
 
 (provide 'pgqa-node)

@@ -55,9 +55,51 @@
 ;;
 ;; `indent' determines indentation of the node, relative to (oref node
 ;; indent).
-(defmethod pgqa-dump ((node pgqa-node) state indent)
+;;
+;; `context' can affect the way node is dumped depending on the surrounding
+;; nodes.
+(defmethod pgqa-dump ((node pgqa-node) state indent &optional context)
   "Turn a node and its children into string."
   nil)
+
+;; Wrapper function that either calls pgqa-dump or prints out SQL insertion if
+;; the node is contained in it.
+(defun pgqa-dump-maybe-insertion (node state indent context)
+  (let ((insertion)
+	(insertion-prev)
+	(insertion-key)
+	(omit))
+
+    (when context
+      (setq insertion (oref node insertion))
+      (cl-assert (eq (eieio-object-class-name context)
+		     'pgqa-string-to-query-context))
+      (setq insertion-prev (oref context last-insertion))
+
+      ;; Prepare the context for the next node.
+      (oset context last-insertion insertion)
+
+      (when insertion
+	;; If multiple nodes belong to the same insertion, only print the
+	;; insertion string once.
+	(when (null insertion-prev)
+	  (setq insertion-key (oref insertion key))
+
+	  ;; Insert the insertion. Do it in multiple steps so that line can be
+	  ;; broken wherever fill-column is reached.
+	  (pgqa-deparse-string state "'" indent)
+	  (pgqa-deparse-string state "||" indent)
+	  (pgqa-deparse-string state insertion-key indent)
+	  (pgqa-deparse-string state "||" indent)
+	  (pgqa-deparse-string state "'" indent))
+
+	;; Do not dump the contained node itself.
+	(setq omit t))
+      )
+
+    (if (null omit)
+	(pgqa-dump node state indent context)))
+  )
 
 ;; Metadata to control deparsing of an SQL query and the contained
 ;; expressions.
@@ -309,7 +351,7 @@ indented."
 ;; In this subclass the function does not need the `indent' argument - the
 ;; base indentation is controlled by (oref state indent). (EIEIO does not
 ;; allow omitting the argument altogether.)
-(defmethod pgqa-dump ((node pgqa-query) state &optional indent)
+(defmethod pgqa-dump ((node pgqa-query) state indent context)
   "Turn query into a string."
 
   (pgqa-dump-start node state)
@@ -381,26 +423,26 @@ indented."
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
 
-	  (pgqa-dump te state indent-clause)))
+	  (pgqa-dump te state indent-clause context)))
 
     (if (string= (oref node kind) "UPDATE")
 	(let ((tt (oref node target-table))
 	      (te (oref node target-expr)))
 	  (pgqa-deparse-top-keyword state "UPDATE" t)
-	  (pgqa-dump tt state indent-clause)
+	  (pgqa-dump tt state indent-clause context)
 	  (pgqa-deparse-top-keyword state "SET" nil)
-	  (pgqa-dump te state indent-clause)))
+	  (pgqa-dump te state indent-clause context)))
 
     (if (slot-boundp node 'from-expr)
 	(let ((from-expr (oref node from-expr)))
 	  ;; Update may or may not have FROM clause.
-	  (pgqa-dump from-expr state 0)))
+	  (pgqa-dump from-expr state 0 context)))
 
     (if (slot-boundp node 'group-expr)
-	(pgqa-dump (oref node group-expr) state 0))
+	(pgqa-dump (oref node group-expr) state 0 context))
 
     (if (slot-boundp node 'order-expr)
-	(pgqa-dump (oref node order-expr) state 0))
+	(pgqa-dump (oref node order-expr) state 0 context))
     )
   (pgqa-dump-end node state))
 
@@ -425,7 +467,7 @@ indented."
       (car (oref fe args)))
   )
 
-(defmethod pgqa-dump ((node pgqa-from-expr) state indent)
+(defmethod pgqa-dump ((node pgqa-from-expr) state indent context)
   (pgqa-dump-start node state)
 
   (let ((from-list (oref node from-list))
@@ -501,7 +543,7 @@ indented."
 	      (if fe-query
 		  (pgqa-dump-from-list-query (car (oref item args))
 					     state indent-clause)
-		(pgqa-dump item state indent-clause))
+		(pgqa-dump item state indent-clause context))
 
               (if parens
                   (progn
@@ -509,7 +551,7 @@ indented."
                     (pgqa-deparse-string state ")" indent-clause)))
 
 	      (if (slot-boundp item 'alias)
-		  (pgqa-dump (oref item alias) state indent-clause))
+		  (pgqa-dump (oref item alias) state indent-clause context))
 	      (setq i (1+ i)))
 	    )
 	  )
@@ -529,10 +571,10 @@ indented."
 	(pgqa-deparse-top-keyword state "WHERE" nil)
 	(if pgqa-clause-newline
 	    (pgqa-deparse-newline state indent-clause))
-	(pgqa-dump (oref node qual) state indent-clause)))
+	(pgqa-dump (oref node qual) state indent-clause context)))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-from-list-entry) state indent)
+(defmethod pgqa-dump ((node pgqa-from-list-entry) state indent context)
   "Print out FROM list entry (table, join, subquery, etc.)."
 
   (pgqa-dump-start node state)
@@ -557,7 +599,7 @@ indented."
 	  ;; responsible for parentheses and line breaks.
 	  (setq fe-query (pgqa-get-from-list-suquery node))
 	  (if (null fe-query)
-	      (pgqa-dump arg state indent)))
+	      (pgqa-dump arg state indent context)))
       (progn
 	;; arg is LHS of the join.
 	;;
@@ -592,7 +634,7 @@ indented."
 
 	(if fe-query
 	    (pgqa-dump-from-list-query fe-query state indent)
-	  (pgqa-dump arg state indent))
+	  (pgqa-dump arg state indent context))
 
 	(if parens
 	    (progn
@@ -602,7 +644,7 @@ indented."
 	;; Print the alias separate so that it does not appear inside the
 	;; parentheses.
 	(if (slot-boundp arg 'alias)
-	    (pgqa-dump (oref arg alias) state indent))
+	    (pgqa-dump (oref arg alias) state indent context))
 	)
       )
 
@@ -642,7 +684,7 @@ indented."
 
 	    (if fe-query
 		(pgqa-dump-from-list-query fe-query state indent)
-	      (pgqa-dump arg state indent))
+	      (pgqa-dump arg state indent context))
 
 	    (if parens
 		(progn
@@ -652,15 +694,12 @@ indented."
 	    ;; pgqa-dump-from-list-query couldn't print the alias because thus
 	    ;; it'd appear inside the parentheses.
 	    (if (slot-boundp arg 'alias)
-		(pgqa-dump (oref arg alias) state indent)))
+		(pgqa-dump (oref arg alias) state indent context)))
 
 	  (pgqa-deparse-string state "ON" indent)
 
 	  (pgqa-dump (oref node qual) state
-		     (if pgqa-multiline-join (1+ indent) indent))))
-
-    ;; (if (slot-boundp node 'alias)
-    ;; 	(pgqa-dump (oref node alias) state indent))
+		     (if pgqa-multiline-join (1+ indent) indent) context)))
     )
   (pgqa-dump-end node state))
 
@@ -681,7 +720,7 @@ indented."
 	  (oset state-loc next-column (oref state next-column))
 	  (oset state-loc result (oref state result))))
 
-    (pgqa-dump query state-loc 0)
+    (pgqa-dump query state-loc 0 context)
     (oset state result (oref state-loc result))
 
     (if pgqa-multiline-query
@@ -692,13 +731,13 @@ indented."
   (oset state next-space 0)
 )
 
-(defmethod pgqa-dump ((node pgqa-from-list-entry-alias) state indent)
+(defmethod pgqa-dump ((node pgqa-from-list-entry-alias) state indent context)
   "Turn alias into a string."
   (if pgqa-print-as
       (pgqa-deparse-string state "AS" indent))
   (pgqa-deparse-string state (oref node name) indent))
 
-(defmethod pgqa-dump ((node pgqa-sortgroup-expr) state indent)
+(defmethod pgqa-dump ((node pgqa-sortgroup-expr) state indent context)
   (pgqa-dump-start node state)
 
   (let* ((indent-clause)
@@ -723,26 +762,42 @@ indented."
     (if pgqa-clause-newline
 	(pgqa-deparse-newline state indent-clause))
 
-    (pgqa-dump op state indent-clause))
+    (pgqa-dump op state indent-clause context))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-func-call) state indent)
+(defmethod pgqa-dump ((node pgqa-func-call) state indent context)
   "Print out function call"
 
-  (pgqa-dump (oref node name) state indent)
+  (pgqa-dump (oref node name) state indent context)
 
   ;; No space between function name and the parenthesis.
   (oset state next-space 0)
   (pgqa-deparse-string state "(" indent)
   (let ((args (oref node args)))
     (if (> (length args) 0)
-	(pgqa-dump args state indent)))
+	(pgqa-dump args state indent context)))
   ;; Likewise, no space after.
   (oset state next-space 0)
   (pgqa-deparse-string state ")" indent)
 )
 
-(defmethod pgqa-dump ((node pgqa-number) state indent)
+(defmethod pgqa-dump ((node pgqa-string) state indent context)
+  "Dump a string constant."
+
+  (pgqa-dump-start node state)
+
+  (let ((str (oref node value)))
+    ;; If we're converting query to SQL string, string constants must be
+    ;; quoted.
+    (if (and context
+	     (eq (eieio-object-class-name context)
+		 'pgqa-string-to-query-context))
+	(setq str (format "'%s'" str)))
+    (pgqa-deparse-string state str indent))
+
+  (pgqa-dump-end node state))
+
+(defmethod pgqa-dump ((node pgqa-number) state indent context)
   "Turn number into a string."
 
   (pgqa-dump-start node state)
@@ -752,7 +807,7 @@ indented."
 
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-obj) state indent)
+(defmethod pgqa-dump ((node pgqa-obj) state indent context)
   "Turn an SQL object into a string."
 
   (pgqa-dump-start node state)
@@ -817,7 +872,7 @@ indented."
 	(oset state next-space 0))))
   )
 
-(defmethod pgqa-dump ((node pgqa-operator) state indent)
+(defmethod pgqa-dump ((node pgqa-operator) state indent context)
   "Turn operator expression into a string."
 
   (pgqa-dump-start node state)
@@ -895,7 +950,6 @@ indented."
 	      (if is-cast
 		  (oset state next-space 0))
 
-	      ;;(print (format "gui: %s" ()))
 	      (if gui
 		  (pgqa-dump-end gui state)))
 
@@ -974,7 +1028,8 @@ indented."
 		(if parens
 		    (setq indent-extra (1+ indent-extra)))))
 	  (setq indent-arg (+ indent indent-extra))
-	  (pgqa-dump arg state indent-arg))
+	  ;; Operator can be contained in an SQL string insertion.
+	  (pgqa-dump-maybe-insertion arg state indent-arg context))
 
 	(if
 	    ;; If the argument has reached fill-column, line should have
@@ -994,7 +1049,7 @@ indented."
 	      ;; allow for line break between opening paren and the following
 	      ;; character or closing paren and the preceding character.
 	      (let ((fill-column (1- fill-column)))
-		(pgqa-dump arg state indent-arg))
+		(pgqa-dump-maybe-insertion arg state indent-arg context))
 	      )
 	  )
 
@@ -1035,11 +1090,11 @@ indented."
     )
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-target-entry) state indent)
+(defmethod pgqa-dump ((node pgqa-target-entry) state indent context)
   "Turn target list entry into a string."
 
   (pgqa-dump-start node state)
-  (pgqa-dump (oref node expr) state indent)
+  (pgqa-dump (oref node expr) state indent context)
 
   (when (slot-boundp node 'alias)
     (if pgqa-print-as
