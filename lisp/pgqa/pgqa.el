@@ -83,7 +83,7 @@ Can only be set if `pgqa-multiline-query' is set."
   :type 'boolean)
 
 (defcustom pgqa-print-as t
-  "If nn-nil, expression alias is denoted by the AS keyword."
+  "If non-nil, expression alias is denoted by the AS keyword."
 
   :type 'boolean)
 
@@ -1038,5 +1038,39 @@ other parts of the query parts by SQL concatenation operator."
 
   ;; Cleanup.
   (pgqa-delete-sql-string-insertions))
+
+(defcustom pgqa-database "postgres"
+  "Name of database to which `pgqa-send-region' function connects."
+
+  :type 'string)
+
+(defcustom pgqa-role "postgres"
+  "Role that `pgqa-send-region' function uses to connect to database."
+
+  :type 'string)
+
+(defcustom pgqa-psql-output "*pgqa-psql-output*"
+  "Name of buffer to which `pgqa-send-region' writes the server response."
+
+  :type 'string)
+
+;; TODO Documentation.
+(defun pgqa-send-region (start end)
+  "Send region to PostgreSQL server, connection to which is specified using
+`pgqa-database' and `pgqa-role' customization variebles. The server response
+is written to the buffer whose name is in `pgqa-psql-output'."
+
+  (interactive "r")
+
+  (generate-new-buffer pgqa-psql-output)
+
+  ;; Make sure the next message is written at the end of the buffer. XXX
+  ;; Shouldn't the buffer be read-only?
+  (with-current-buffer pgqa-psql-output
+    (goto-char (point-max)))
+
+  (call-process-region start end "psql" nil pgqa-psql-output nil
+		       "-U" pgqa-role pgqa-database)
+  (deactivate-mark))
 
 (provide 'pgqa)
