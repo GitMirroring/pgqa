@@ -1062,7 +1062,7 @@ is written to the buffer whose name is in `pgqa-psql-output'."
 
   (interactive "r")
 
-  (generate-new-buffer pgqa-psql-output)
+  (get-buffer-create pgqa-psql-output)
 
   ;; Make sure the next message is written at the end of the buffer. XXX
   ;; Shouldn't the buffer be read-only?
