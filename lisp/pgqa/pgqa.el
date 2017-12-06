@@ -176,6 +176,8 @@ of the last processed query respectively.")
   (let ((map (make-sparse-keymap)))
     (define-key map "+" '(menu-item "Customize" pgqa-customize
 				    :visible t))
+    (define-key map ")" '(menu-item "Send Region" pgqa-send-region
+				    :visible (region-active-p)))
     (define-key map "{" '(menu-item "Query To String" pgqa-query-to-string
 				    :visible t))
     (define-key map "}" '(menu-item "String To Query" pgqa-string-to-query
