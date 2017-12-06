@@ -1071,6 +1071,14 @@ is written to the buffer whose name is in `pgqa-psql-output'."
 
   (call-process-region start end "psql" nil pgqa-psql-output nil
 		       "-U" pgqa-role pgqa-database)
-  (deactivate-mark))
+  (deactivate-mark)
+
+  ;; User should not need to scroll down manually.
+  (with-current-buffer pgqa-psql-output
+    (let ((w (get-buffer-window)))
+      (when w
+	(select-window w)
+	(goto-char (point-max)))))
+  )
 
 (provide 'pgqa)
