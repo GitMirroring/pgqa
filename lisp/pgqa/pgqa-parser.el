@@ -1615,9 +1615,18 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
       (save-excursion
 	(goto-char start)
 
-	(let ((result (oref state result)))
+	(let ((result (oref state result))
+	      (res-end))
 	  (if quoted
-	      (setq result (format "'%s'" result)))
+	      (progn
+		(setq result (format "'%s'" result))
+		;; If the last insertion is not followed by another part of
+		;; the query and if the query does not end with a semicolon,
+		;; the query string ends with " || ''". It's easier to remove
+		;; this part now than to have `pgqa-dump' pay attention.
+		(setq res-end (string-match " || ''\\'" result))
+		(if res-end
+		    (setq result (substring result 0 res-end)))))
 	  (insert result))
 
 	;; The GUI is not appropriate outside the PGQA mode. Neither does it
