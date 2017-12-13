@@ -270,7 +270,7 @@ characters."
 ;; Single-character terminals not contained explicitly in any group above.
 ;; These can also be used as a symbol in the grammar definition.
 (defvar pgqa-terminals-non-grouped
-  '(?\; ?. ?, ?* ?+ ?- ?) ?( ))
+  '(?\; ?. ?, ?* ?+ ?- ?\) ?\( ))
 
 ;; Create gramar rule for binary operator.
 ;;
@@ -769,7 +769,7 @@ whichever is available."
 	     ;; It seems better to use sql-object and eliminate the
 	     ;; inappropriate cases during analysis than to define another,
 	     ;; very similar non-terminal.
-	     ((sql-object ?( expr-list ?))
+	     ((sql-object ?\( expr-list ?\))
 	      (make-instance 'pgqa-func-call
 	     		     :name $1
 	     		     :args $3
@@ -777,7 +777,7 @@ whichever is available."
 	     						 $region4 $4))
 	      )
 
-	     ((sql-object ?( ?))
+	     ((sql-object ?\( ?\))
 	      (make-instance 'pgqa-func-call
 			     :name $1
 			     :args nil
@@ -1055,7 +1055,7 @@ whichever is available."
 							  $region5 $5))
 	       )
 
-	      ((?( join-expr ?))
+	      ((?\( join-expr ?\))
 	       $2)
 	      )
 
@@ -1094,7 +1094,7 @@ whichever is available."
 	      ((join-expr)
 	       $1)
 
-	      ((?( join-expr ?) from-list-entry-alias)
+	      ((?\( join-expr ?\) from-list-entry-alias)
 	       (let ((j $2))
 		 (oset j alias $4)
 		 (oset j region
@@ -1124,7 +1124,7 @@ whichever is available."
 	      ;; (Like with function expression, we need to check during
 	      ;; analysis if the sql-object is acceptable, e.g. it's not a
 	      ;; number or does not contain an asterisk.)
-	      ((sql-object ?( expr-list ?) from-list-entry-alias)
+	      ((sql-object ?\( expr-list ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region4 $4))
 		      (fc (make-instance 'pgqa-func-call :name $1 :args $3
 					 :region reg-fc))
@@ -1136,7 +1136,7 @@ whichever is available."
 							    alias-expr)))
 	       )
 
-	      ((sql-object ?( ?) from-list-entry-alias)
+	      ((sql-object ?\( ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region3 $3))
 		      (fc (make-instance 'pgqa-func-call :name $1 :args nil
 					 :region reg-fc)))
@@ -1146,7 +1146,7 @@ whichever is available."
 				:region (pgqa-union-regions nil fc nil $4)))
 	       )
 
-	      ((?( query ?) from-list-entry-alias)
+	      ((?\( query ?\) from-list-entry-alias)
 	       (make-instance 'pgqa-from-list-entry :kind "query"
 			      :args (list $2)
 			      :alias $4

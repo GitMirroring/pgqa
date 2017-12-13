@@ -222,7 +222,7 @@ of the last processed query respectively.")
 	;; Do not change syntax class of terminals indispensable as opening
 	;; and closing parentheses - these are not likely to be used in
 	;; operators in valid PG expression.
-	(if (null (or (eq cs ?() (eq cs ?))))
+	(if (null (or (eq cs ?\() (eq cs ?\))))
 	    (modify-syntax-entry i "." st))))
 
     ;; Underscore is a legal component of SQL identifiers.
