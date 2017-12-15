@@ -381,11 +381,13 @@ indented."
 		      (push "WHERE" top-clauses))
 		  ))
 
-	    (if (slot-boundp node 'group-expr)
-		(push "GROUP BY" top-clauses))
-
-	    (if (slot-boundp node 'order-expr)
-		(push "ORDER BY" top-clauses))
+	    (if (slot-boundp node 'sort-group-exprs)
+		(let ((exprs (oref node sort-group-exprs)))
+		  (dolist (n (oref exprs args))
+		    (if (oref n is-group)
+			(push "GROUP BY" top-clauses)
+		      (push "ORDER BY" top-clauses))))
+	      )
 
 	    ;; Find out the maximum length.
 	    (dolist (i top-clauses)
@@ -438,11 +440,10 @@ indented."
 	  ;; Update may or may not have FROM clause.
 	  (pgqa-dump from-expr state 0 context)))
 
-    (if (slot-boundp node 'group-expr)
-	(pgqa-dump (oref node group-expr) state 0 context))
-
-    (if (slot-boundp node 'order-expr)
-	(pgqa-dump (oref node order-expr) state 0 context))
+    (if (slot-boundp node 'sort-group-exprs)
+	(let ((exprs (oref node sort-group-exprs)))
+	  (dolist (n (oref exprs args))
+	    (pgqa-dump n state 0 context))))
     )
   (pgqa-dump-end node state))
 
@@ -737,7 +738,7 @@ indented."
       (pgqa-deparse-string state "AS" indent))
   (pgqa-deparse-string state (oref node name) indent))
 
-(defmethod pgqa-dump ((node pgqa-sortgroup-expr) state indent context)
+(defmethod pgqa-dump ((node pgqa-sort-group-expr) state indent context)
   (pgqa-dump-start node state)
 
   (let* ((indent-clause)

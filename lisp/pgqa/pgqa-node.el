@@ -154,8 +154,8 @@
    (kind :initarg :kind)
    (target-expr :initarg :target-expr)
    (from-expr :initarg :from-expr)
-   (group-expr :initarg :group-expr)
-   (order-expr :initarg :order-expr)
+   ;; A list of 1 or 2 instances of pgqa-sort-group-expr.
+   (sort-group-exprs :initarg :sort-group-exprs)
    ;; Table subject to INSERT / UPDATE / DELETE.
    (target-table :initarg :target-table)
    )
@@ -175,11 +175,10 @@
 	(if (slot-boundp fe 'qual)
 	    (pgqa-node-walk (oref fe qual) walker context))))
 
-  (if (slot-boundp node 'group-expr)
-      (pgqa-node-walk (oref node group-expr) walker context))
-
-  (if (slot-boundp node 'order-expr)
-      (pgqa-node-walk (oref node order-expr) walker context))
+  (if (slot-boundp node 'sort-group-exprs)
+      (let ((exprs (oref node sort-group-exprs)))
+	(dolist (n (oref exprs args))
+	  (pgqa-node-walk n walker context))))
 
   (funcall walker node context))
 
@@ -232,7 +231,7 @@
   "From list entry alias."
 )
 
-(defclass pgqa-sortgroup-expr (pgqa-expr)
+(defclass pgqa-sort-group-expr (pgqa-expr)
   (
    ;; t and nil mean GROUP BY and ORDER BY respectively.
    (is-group :initarg :is-group)
@@ -240,7 +239,14 @@
   "GROUP BY or ORDER BY expression."
 )
 
-(defmethod pgqa-node-walk ((node pgqa-sortgroup-expr) walker context)
+(defclass pgqa-sort-group-exprs (pgqa-expr)
+  (
+   ;; args slot is used to store the list of pgqa-sort-group-expr.
+   )
+  "GROUP BY expression, ORDER BY expression or both."
+)
+
+(defmethod pgqa-node-walk ((node pgqa-sort-group-expr) walker context)
   (pgqa-node-walk-list (oref node args) walker context))
 
 (defclass pgqa-func-call (pgqa-node)
