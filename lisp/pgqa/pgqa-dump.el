@@ -383,10 +383,10 @@ indented."
 
 	    (if (slot-boundp node 'sort-group-exprs)
 		(let ((exprs (oref node sort-group-exprs)))
-		  (dolist (n (oref exprs args))
-		    (if (oref n is-group)
-			(push "GROUP BY" top-clauses)
-		      (push "ORDER BY" top-clauses))))
+		  (if (slot-boundp exprs 'group)
+		      (push "GROUP BY" top-clauses))
+		  (if (slot-boundp exprs 'sort)
+		      (push "ORDER BY" top-clauses)))
 	      )
 
 	    ;; Find out the maximum length.
@@ -441,9 +441,7 @@ indented."
 	  (pgqa-dump from-expr state 0 context)))
 
     (if (slot-boundp node 'sort-group-exprs)
-	(let ((exprs (oref node sort-group-exprs)))
-	  (dolist (n (oref exprs args))
-	    (pgqa-dump n state 0 context))))
+	(pgqa-dump (oref node sort-group-exprs) state 0 context))
     )
   (pgqa-dump-end node state))
 
@@ -738,20 +736,31 @@ indented."
       (pgqa-deparse-string state "AS" indent))
   (pgqa-deparse-string state (oref node name) indent))
 
-(defmethod pgqa-dump ((node pgqa-sort-group-expr) state indent context)
+(defmethod pgqa-dump ((node pgqa-sort-group-exprs) state indent context)
+  (let ((group (oref node group))
+	(sort (oref node sort)))
+    (if group
+	(pgqa-dump group state indent context))
+    (if sort
+	(pgqa-dump sort state indent context))))
+
+(defmethod pgqa-dump ((node pgqa-simple-top-expr) state indent context)
   (pgqa-dump-start node state)
 
   (let* ((indent-clause)
-	 (expr-tmp)
+	 (cn (eieio-object-class-name node))
 	 (kwd)
 	 ;; See group-expr rule in pgqa-parser.el.
 	 (comma (oref node args))
 	 (op (car comma)))
 
     (setq kwd
-	  (if (oref node is-group)
+	  (if (eq cn 'pgqa-group-expr)
 	      "GROUP BY"
-	    "ORDER BY"))
+	    (if (eq cn 'pgqa-sort-expr)
+		"ORDER BY"
+	      (error
+	       (format "Unrecognized top level expression class %s." cn)))))
 
     (pgqa-deparse-top-keyword state kwd nil)
 

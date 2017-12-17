@@ -175,11 +175,6 @@
 	(if (slot-boundp fe 'qual)
 	    (pgqa-node-walk (oref fe qual) walker context))))
 
-  (if (slot-boundp node 'sort-group-exprs)
-      (let ((exprs (oref node sort-group-exprs)))
-	(dolist (n (oref exprs args))
-	  (pgqa-node-walk n walker context))))
-
   (funcall walker node context))
 
 (defclass pgqa-from-expr (pgqa-node)
@@ -229,25 +224,40 @@
    (name :initarg :name)
    )
   "From list entry alias."
-)
+  )
 
-(defclass pgqa-sort-group-expr (pgqa-expr)
+(defclass pgqa-simple-top-expr (pgqa-expr)
   (
-   ;; t and nil mean GROUP BY and ORDER BY respectively.
-   (is-group :initarg :is-group)
    )
-  "GROUP BY or ORDER BY expression."
-)
+  "Common class for some other which are dumped in similar way.")
 
-(defclass pgqa-sort-group-exprs (pgqa-expr)
+(defclass pgqa-group-expr (pgqa-simple-top-expr)
   (
-   ;; args slot is used to store the list of pgqa-sort-group-expr.
    )
-  "GROUP BY expression, ORDER BY expression or both."
-)
+  "GROUP BY expression.")
 
-(defmethod pgqa-node-walk ((node pgqa-sort-group-expr) walker context)
-  (pgqa-node-walk-list (oref node args) walker context))
+(defclass pgqa-sort-expr (pgqa-simple-top-expr)
+  (
+   )
+  "ORDER BY expression.")
+
+(defclass pgqa-sort-group-exprs (pgqa-node)
+  (
+   ;; Instance of `pgqa-group-expr'.
+   (group :initarg :group :initform nil)
+
+   ;; Instance of `pgqa-sort-expr'.
+   (sort :initarg :sort :initform nil))
+
+  "GROUP BY (possibly including HAVING), ORDER BY expressions.")
+
+(defmethod pgqa-node-walk ((node pgqa-sort-group-exprs) walker context)
+  (let ((group (oref node group))
+	(order (oref node sort)))
+    (if group
+	(pgqa-node-walk group walker context))
+    (if order
+	(pgqa-node-walk order walker context))))
 
 (defclass pgqa-func-call (pgqa-node)
   (

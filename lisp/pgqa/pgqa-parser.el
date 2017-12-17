@@ -1155,59 +1155,43 @@ whichever is available."
 	      )
 
 	     (sort-group-exprs
+	      ((group-expr)
+	       (make-instance 'pgqa-sort-group-exprs
+			      :group $1
+			      :region (oref $1 region))
+	       )
+
+	      ((sort-expr)
+	       (make-instance 'pgqa-sort-group-exprs
+			      :sort $1
+			      :region (oref $1 region))
+	       )
+
+	      ((group-expr sort-expr)
+	       (make-instance 'pgqa-sort-group-exprs
+			      :group $1
+			      :sort $2
+			      :region (pgqa-union-regions nil $1 nil $2))
+	       )
+	      )
+
+	     (group-expr
 	      ((GROUP BY sort-group-list)
-	       (let ((args)
-		     (reg (pgqa-union-regions
-			   $region1 nil nil $3)))
-		 (setq args
-		       (list
-			(make-instance 'pgqa-sort-group-expr
-				       :args  (list $3) ;; $3 is pgqa-operator
-							;; instance (comma).
-				       :is-group t
-				       :region reg)))
-
-		 (make-instance 'pgqa-sort-group-exprs
-				:args args
-				:region reg))
+	       (make-instance 'pgqa-group-expr
+			      :args  (list $3) ;; $3 is pgqa-operator instance
+					       ;; (comma).
+			      :region (pgqa-union-regions
+				       $region1 nil nil $3))
 	       )
+	      )
 
+	     (sort-expr
 	      ((ORDER BY sort-group-list)
-	       (let ((args)
-		     (reg (pgqa-union-regions
-			   $region1 nil nil $3)))
-		 (setq args
-		       (list
-			(make-instance 'pgqa-sort-group-expr
-				       :args  (list $3) ;; $3 is pgqa-operator
-							;; instance (comma).
-				       :is-group nil
-				       :region reg)))
-
-		 (make-instance 'pgqa-sort-group-exprs
-				:args args
-				:region reg))
-	       )
-
-	      ((GROUP BY sort-group-list ORDER BY sort-group-list)
-	       (let ((args))
-		 (setq args
-		       (list
-			(make-instance 'pgqa-sort-group-expr
-				       :args  (list $3)
-				       :is-group t
-				       :region (pgqa-union-regions
-						$region1 nil nil $3))
-			(make-instance 'pgqa-sort-group-expr
-				       :args  (list $6)
-				       :is-group nil
-				       :region (pgqa-union-regions
-						$region4 nil nil $6))))
-
-		 (make-instance 'pgqa-sort-group-exprs
-				:args args
-				:region (pgqa-union-regions
-					 $region1 nil nil $6)))
+	       (make-instance 'pgqa-sort-expr
+			      :args  (list $3) ;; $3 is pgqa-operator instance
+					       ;; (comma).
+			      :region (pgqa-union-regions
+				       $region1 nil nil $3))
 	       )
 	      )
 
