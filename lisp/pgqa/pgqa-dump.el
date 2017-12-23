@@ -381,11 +381,13 @@ indented."
 		      (push "WHERE" top-clauses))
 		  ))
 
-	    (if (slot-boundp node 'sort-group-exprs)
-		(let ((exprs (oref node sort-group-exprs)))
-		  (if (slot-boundp exprs 'group)
+	    (if (slot-boundp node 'group-having-sort-part)
+		(let ((ghsp (oref node group-having-sort-part)))
+		  (if (slot-boundp ghsp 'group-having)
+		      ;; No need to check for HAVING because it's shorter and
+		      ;; cannot be used w/o GROUP BY.
 		      (push "GROUP BY" top-clauses))
-		  (if (slot-boundp exprs 'sort)
+		  (if (slot-boundp ghsp 'sort)
 		      (push "ORDER BY" top-clauses)))
 	      )
 
@@ -440,8 +442,18 @@ indented."
 	  ;; Update may or may not have FROM clause.
 	  (pgqa-dump from-expr state 0 context)))
 
-    (if (slot-boundp node 'sort-group-exprs)
-	(pgqa-dump (oref node sort-group-exprs) state 0 context))
+    (if (slot-boundp node 'group-having-sort-part)
+	(let* ((ghsp (oref node group-having-sort-part))
+	       (gh (oref ghsp group-having))
+	       (g (oref gh group))
+	       (h (oref gh having))
+	       (s (oref ghsp sort)))
+	  (pgqa-dump g state 0 context)
+	  (if h
+	      (pgqa-dump h state 0 context))
+	  (if s
+	      (pgqa-dump s state 0 context)))
+      )
     )
   (pgqa-dump-end node state))
 
@@ -736,31 +748,23 @@ indented."
       (pgqa-deparse-string state "AS" indent))
   (pgqa-deparse-string state (oref node name) indent))
 
-(defmethod pgqa-dump ((node pgqa-sort-group-exprs) state indent context)
-  (let ((group (oref node group))
-	(sort (oref node sort)))
-    (if group
-	(pgqa-dump group state indent context))
-    (if sort
-	(pgqa-dump sort state indent context))))
-
-(defmethod pgqa-dump ((node pgqa-simple-top-expr) state indent context)
+(defmethod pgqa-dump ((node pgqa-top-clause) state indent context)
   (pgqa-dump-start node state)
 
   (let* ((indent-clause)
 	 (cn (eieio-object-class-name node))
 	 (kwd)
-	 ;; See group-expr rule in pgqa-parser.el.
-	 (comma (oref node args))
-	 (op (car comma)))
+	 (expr (oref node expr)))
 
     (setq kwd
-	  (if (eq cn 'pgqa-group-expr)
+	  (if (eq cn 'pgqa-group-clause)
 	      "GROUP BY"
-	    (if (eq cn 'pgqa-sort-expr)
-		"ORDER BY"
-	      (error
-	       (format "Unrecognized top level expression class %s." cn)))))
+	    (if (eq cn 'pgqa-having-clause)
+		"HAVING"
+	      (if (eq cn 'pgqa-sort-clause)
+		  "ORDER BY"
+		(error
+		 (format "Unrecognized top level expression class %s." cn))))))
 
     (pgqa-deparse-top-keyword state kwd nil)
 
@@ -772,8 +776,24 @@ indented."
     (if pgqa-clause-newline
 	(pgqa-deparse-newline state indent-clause))
 
-    (pgqa-dump op state indent-clause context))
+    (pgqa-dump expr state indent-clause context))
   (pgqa-dump-end node state))
+
+(defmethod pgqa-dump ((node pgqa-group-having-part) state indent context)
+  (let ((g (oref node group))
+	(h (oref node having)))
+    (if g
+	(pgqa-dump g state indent context))
+    (if h
+	(pgqa-dump h state indent context))))
+
+(defmethod pgqa-dump ((node pgqa-group-having-sort-part) state indent context)
+  (let ((gh (oref node group-having))
+	(s (oref node sort)))
+    (if g
+	(pgqa-dump gh state indent context))
+    (if s
+	(pgqa-dump s state indent context))))
 
 (defmethod pgqa-dump ((node pgqa-func-call) state indent context)
   "Print out function call"

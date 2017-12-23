@@ -375,7 +375,7 @@ characters."
 ;;
 ;; TODO Consider if strings are safer than symbols, in terms of conflict with
 ;; other elisp modules.
-(defvar pgqa-keyword-symbols '(AS BY DELETE FROM FULL GROUP INNER
+(defvar pgqa-keyword-symbols '(AS BY DELETE FROM FULL GROUP HAVING INNER
   INSERT INTO JOIN LATERAL LEFT LIMIT ON ORDER OUTER RIGHT UPDATE
   RETURNING SELECT SET VALUES WHERE WITH))
 
@@ -854,11 +854,11 @@ whichever is available."
 			      :region (pgqa-union-regions nil $1 nil $2))
 	       )
 
-	      ((select-expr from-expr sort-group-exprs)
+	      ((select-expr from-expr group-having-sort-part)
 	       (make-instance 'pgqa-query :kind "SELECT"
 			      :target-expr (car (oref $1 args))
 			      :from-expr $2
-			      :sort-group-exprs $3
+			      :group-having-sort-part $3
 			      :region (pgqa-union-regions nil $1 nil $3))
 	       )
 
@@ -1154,42 +1154,60 @@ whichever is available."
 	       )
 	      )
 
-	     (sort-group-exprs
-	      ((group-expr)
-	       (make-instance 'pgqa-sort-group-exprs
-			      :group $1
-			      :region (oref $1 region))
-	       )
+	     (group-having-sort-part
+	      ((group-having-part)
+	       (make-instance 'pgqa-group-having-sort-part
+			      :group-having $1
+			      :region (oref $1 region)))
 
-	      ((sort-expr)
-	       (make-instance 'pgqa-sort-group-exprs
-			      :sort $1
-			      :region (oref $1 region))
-	       )
-
-	      ((group-expr sort-expr)
-	       (make-instance 'pgqa-sort-group-exprs
-			      :group $1
+	      ((group-having-part sort-clause)
+	       (make-instance 'pgqa-group-having-sort-part
+			      :group-having $1
 			      :sort $2
-			      :region (pgqa-union-regions nil $1 nil $2))
+			      :region (pgqa-union-regions
+				       nil $1 nil $2))))
+
+	     (group-having-part
+	      ((group-clause)
+	       (make-instance 'pgqa-group-having-part
+			      :group $1
+			      :region (oref $1 region))
+	       )
+
+	      ((group-clause having-clause)
+	       (make-instance 'pgqa-group-having-part
+			      :group $1
+			      :having $2
+			      :region (pgqa-union-regions
+				       nil $1 nil $2))
 	       )
 	      )
 
-	     (group-expr
+	     (group-clause
 	      ((GROUP BY sort-group-list)
-	       (make-instance 'pgqa-group-expr
-			      :args  (list $3) ;; $3 is pgqa-operator instance
-					       ;; (comma).
+	       (make-instance 'pgqa-group-clause
+			      :expr $3 ;; $3 is pgqa-operator instance
+				       ;; (comma).
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
 	       )
 	      )
 
-	     (sort-expr
+	     (having-clause
+	      ((HAVING sort-group-list)
+	       (make-instance 'pgqa-having-clause
+			      :expr $2 ;; $3 is pgqa-operator instance
+				       ;; (comma).
+			      :region (pgqa-union-regions
+				       $region1 nil nil $2))
+	       )
+	      )
+
+	     (sort-clause
 	      ((ORDER BY sort-group-list)
-	       (make-instance 'pgqa-sort-expr
-			      :args  (list $3) ;; $3 is pgqa-operator instance
-					       ;; (comma).
+	       (make-instance 'pgqa-sort-clause
+			      :expr $3 ;; $3 is pgqa-operator instance
+				       ;; (comma).
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
 	       )

@@ -154,8 +154,8 @@
    (kind :initarg :kind)
    (target-expr :initarg :target-expr)
    (from-expr :initarg :from-expr)
-   ;; A list of 1 or 2 instances of pgqa-sort-group-expr.
-   (sort-group-exprs :initarg :sort-group-exprs)
+   ;; An instance of `group-having-sort-part' class.
+   (group-having-sort-part :initarg :group-having-sort-part)
    ;; Table subject to INSERT / UPDATE / DELETE.
    (target-table :initarg :target-table)
    )
@@ -174,6 +174,9 @@
 	    (pgqa-node-walk-list (oref fe from-list) walker context))
 	(if (slot-boundp fe 'qual)
 	    (pgqa-node-walk (oref fe qual) walker context))))
+
+  (if (slot-boundp node 'group-having-sort-part)
+      (pgqa-node-walk (oref node group-having-sort-part) walker context))
 
   (funcall walker node context))
 
@@ -226,38 +229,75 @@
   "From list entry alias."
   )
 
-(defclass pgqa-simple-top-expr (pgqa-expr)
+;; This class exists primarily for pgq-dump. Top-level clauses that contain a
+;; single expression should be represented by its subclass. XXX Shouldn't
+;; SELECT use this approach too, even though it actually contains comma
+;; operator?)
+(defclass pgqa-top-clause (pgqa-node)
   (
+   (expr :initarg :expr)
    )
   "Common class for some other which are dumped in similar way.")
 
-(defclass pgqa-group-expr (pgqa-simple-top-expr)
+(defclass pgqa-group-clause (pgqa-top-clause)
   (
    )
-  "GROUP BY expression.")
+  "GROUP BY clause.")
 
-(defclass pgqa-sort-expr (pgqa-simple-top-expr)
+;; XXX Shouldn't `pgqa-group-clause' be just renamed to be more generic and
+;; used here as well?
+(defclass pgqa-having-clause (pgqa-top-clause)
   (
    )
-  "ORDER BY expression.")
+  "HAVING clause.")
 
-(defclass pgqa-sort-group-exprs (pgqa-node)
+(defclass pgqa-sort-clause (pgqa-top-clause)
   (
-   ;; Instance of `pgqa-group-expr'.
-   (group :initarg :group :initform nil)
+   )
+  "ORDER BY clause.")
 
-   ;; Instance of `pgqa-sort-expr'.
+;; Wrapper for GROUP BY and HAVING. Since we have a single rule for both (in
+;; order to keep the number of rules for the query reasonably low), it make
+;; sense to have both clauses in a single structure. (List could do the work
+;; but class makes tree walker(s) easier to read.)
+(defclass pgqa-group-having-part (pgqa-node)
+  (
+   ;; Instance of `pgqa-group-clause'.
+   (group :initarg :group)
+   ;; Instance of `pgqa-having-clause'.
+   (having :initarg :having :initform nil))
+  )
+
+;; As the contained clauses do have their GUI nodes, there only reason for
+;; this class to inherit from `pgqa-node' is that it has to pass region info
+;; to the parent node. However there's no need to set markers. Therefore this
+;; function only recureses to children, w/o calling the walker function.
+(defmethod pgqa-node-walk ((node pgqa-group-having-part) walker context)
+  (let ((g (oref node group))
+	(h (oref node having)))
+    (if g
+	(pgqa-node-walk (oref g expr) walker context))
+    (if h
+	(pgqa-node-walk (oref h expr) walker context))))
+
+;; Like above, possibly including ORDER BY.
+(defclass pgqa-group-having-sort-part (pgqa-node)
+  (
+   ;; Instance of `pgqa-group-having-part'.
+   (group-having :initarg :group-having)
+
+   ;; Instance of `pgqa-sort-clause'.
    (sort :initarg :sort :initform nil))
 
-  "GROUP BY (possibly including HAVING), ORDER BY expressions.")
+  "GROUP BY (possibly including HAVING) and ORDER BY expressions.")
 
-(defmethod pgqa-node-walk ((node pgqa-sort-group-exprs) walker context)
-  (let ((group (oref node group))
-	(order (oref node sort)))
-    (if group
-	(pgqa-node-walk group walker context))
-    (if order
-	(pgqa-node-walk order walker context))))
+(defmethod pgqa-node-walk ((node pgqa-group-having-sort-part) walker context)
+  (let ((gh (oref node group-having))
+	(s (oref node sort)))
+    (if gh
+	(pgqa-node-walk gh walker context))
+    (if s
+	(pgqa-node-walk (oref s expr) walker context))))
 
 (defclass pgqa-func-call (pgqa-node)
   (

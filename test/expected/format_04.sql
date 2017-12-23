@@ -1,29 +1,36 @@
 SELECT product_id, SUM(nitems) AS
 sum_nitems, SUM(price) AS sum_price FROM
-sales GROUP BY product_id, 3 ORDER BY
-product_id, 3
+sales GROUP BY product_id, 3 HAVING
+count(*) > 1 ORDER BY product_id, 3
 
 SELECT          product_id, SUM(nitems) AS sum_nitems, SUM(price) AS
                 sum_price
 FROM            sales
 GROUP BY        product_id, 3
+HAVING          count(*) > 1
 ORDER BY        product_id, 3
 
 SELECT          product_id, SUM(nitems) AS sum_nitems, SUM(price) AS
                 sum_price
 FROM            sales
 GROUP BY        product_id, 3
+HAVING          count(*) > 1
 ORDER BY        product_id, 3
 
 SELECT          product_id, SUM(nitems) AS sum_nitems, SUM(price) AS
                 sum_price
 FROM            sales
 GROUP BY        product_id, 3
+HAVING          count(*) > 1
 ORDER BY        product_id, 3
 
 SELECT          product_id, SUM(nitems) AS sum_nitems, SUM(price) AS sum_price
 FROM            sales
 GROUP BY        product_id, 3
+HAVING
+                        count(*)
+                >
+                        1
 ORDER BY        product_id, 3
 
 SELECT
@@ -32,6 +39,8 @@ FROM
         sales
 GROUP BY
         product_id, 3
+HAVING
+        count(*) > 1
 ORDER BY
         product_id, 3
 
@@ -41,6 +50,10 @@ FROM
         sales
 GROUP BY
         product_id, 3
+HAVING
+                count(*)
+        >
+                1
 ORDER BY
         product_id, 3
 
@@ -50,6 +63,10 @@ FROM
     sales
 GROUP BY
     product_id, 3
+HAVING
+        count(*)
+    >
+        1
 ORDER BY
     product_id, 3
 
@@ -63,6 +80,8 @@ SELECT          product_id,
 FROM            sales
 GROUP BY        product_id,
                 3
+HAVING          count(*)
+                > 1
 ORDER BY        product_id,
                 3
 
@@ -75,6 +94,8 @@ FROM
 GROUP BY
         product_id,
         3
+HAVING
+        count(*) > 1
 ORDER BY
         product_id,
         3
@@ -88,18 +109,23 @@ FROM
 GROUP BY
         product_id,
         3
+HAVING
+                count(*)
+        >
+                1
 ORDER BY
         product_id,
         3
 
                 SELECT product_id, SUM(nitems) AS sum_nitems, SUM(price) AS
-                sum_price FROM sales GROUP BY product_id, 3 ORDER BY
-                product_id, 3
+                sum_price FROM sales GROUP BY product_id, 3 HAVING count(*) >
+                1 ORDER BY product_id, 3
 
                 SELECT          product_id, SUM(nitems) AS sum_nitems, SUM(price)
                                 AS sum_price
                 FROM            sales
                 GROUP BY        product_id, 3
+                HAVING          count(*) > 1
                 ORDER BY        product_id, 3
 
                 SELECT
@@ -109,5 +135,9 @@ ORDER BY
                         sales
                 GROUP BY
                         product_id, 3
+                HAVING
+                                count(*)
+                        >
+                                1
                 ORDER BY
                         product_id, 3
