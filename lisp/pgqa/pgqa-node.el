@@ -399,12 +399,15 @@ operator. nil indicates it's a prefix operator.")
 
 (defclass pgqa-query-string-insertion ()
   (
-   ;; The inserted string is used as a key.
+   ;; The inserted string is used as a key. XXX There can be multiple
+   ;; insertions with the same key. Should this slot be renamed or should the
+   ;; insertions be organized in a different way than a single list (e.g. a
+   ;; hash containing a list for each key)?
    (key :initarg :key)
    ;; Where in the buffer the insertion starts and ends.
    (start :initarg :start)
    (end :initarg :end)
-   (overlay :initarg :overlay))
+   (overlay :initarg :overlay :initform nil))
 
   "If the input query has the form of SQL string, it can consist of parts
 concatenated using the SQL concatenation operator (||). Each part is either an

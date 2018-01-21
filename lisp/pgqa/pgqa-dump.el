@@ -554,7 +554,7 @@ indented."
 	      (if fe-query
 		  (pgqa-dump-from-list-query (car (oref item args))
 					     state indent-clause)
-		(pgqa-dump item state indent-clause context))
+		(pgqa-dump-maybe-insertion item state indent-clause context))
 
               (if parens
                   (progn

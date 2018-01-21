@@ -15,6 +15,7 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
+
 (require 'seq)
 (require 'semantic)
 ;(require 'wisent)
@@ -182,6 +183,8 @@ of the last processed query respectively.")
 				    :visible t))
     (define-key map "}" '(menu-item "String To Query" pgqa-string-to-query
 				    :visible t))
+    (define-key map "|" '(menu-item "Create String Insertion" pgqa-create-insertion
+				    :visible (use-region-p)))
     (define-key map "<" '(menu-item "Format Query" pgqa-format-query
 				    :visible t))
     (define-key map ">" '(menu-item "Parse Query" pgqa-parse
@@ -636,7 +639,7 @@ from first position of the query."
    (pgqa-adjust-insertions pgqa-query-tree)
 
    ;; Set the insertion face.
-   (pgqa-set-sql-string-insertion-face))
+   (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
  )
 
 (defun pgqa-format-query-batch ()
@@ -660,15 +663,19 @@ batch mode"))
 ;; A list of `pgqa-query-string-insertion' instances.
 (defvar-local pgqa-sql-string-insertions nil)
 
-(defun pgqa-set-sql-string-insertion-face ()
+(defun pgqa-set-sql-string-insertion-face (insertions)
   "Add face to the existing SQL string insertions."
 
-  (dolist (insertion pgqa-sql-string-insertions)
+  (dolist (insertion insertions)
     (let ((m-start (oref insertion start))
 	  (m-end (oref insertion end)))
       ;; Create an overlay that ensures highlighting of the insertion and make
       ;; the insertion object aware of it for cleanup purposes.
-      (setq o (make-overlay m-start m-end))
+      ;;
+      ;; FRONT-ADVANCE and REAR-ADVANCE arguments correspond to the marker
+      ;; insertion types applied in `pgqa-set-insertion-markers'.
+      (setq o (make-overlay m-start m-end (current-buffer) nil t))
+
       ;; Although text properties may replace the overlays for highlighting in
       ;; general (for performance purposes), the overlays are indispensable
       ;; here. The point is that user might want to edit the insertion text
@@ -994,25 +1001,31 @@ SQL string."
 	;; Now that we're done with changes of the buffer text, turn integer
 	;; positions into markers (text replacement seems to break the
 	;; contained markers).
-	(let ((m-start)
-	      (m-end))
-	  (setq m-start (make-marker))
-	  (set-marker m-start (oref insertion start))
-	  (oset insertion start m-start)
-
-	  (setq m-end (make-marker))
-	  (set-marker m-end (oref insertion end))
-	  (oset insertion end m-end)
-
-	  ;; User might want to edit the insertions before the query gets
-	  ;; parsed. The following settings should make it easier.
-	  (set-marker-insertion-type m-start nil)
-	  (set-marker-insertion-type m-end t))
-	)
+	(pgqa-set-insertion-markers
+	 insertion (oref insertion start) (oref insertion end)))
 
       ;; Set face of the insertions.
-      (pgqa-set-sql-string-insertion-face))
+      (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
     )
+  )
+
+(defun pgqa-set-insertion-markers (insertion start end)
+  "Add new start and end markers to insertion."
+
+  (let ((m-start)
+	(m-end))
+    (setq m-start (make-marker))
+    (set-marker m-start start)
+    (oset insertion start m-start)
+
+    (setq m-end (make-marker))
+    (set-marker m-end end)
+    (oset insertion end m-end)
+
+    ;; User might want to edit the insertions before the query gets
+    ;; parsed. The following settings should make it easier.
+    (set-marker-insertion-type m-start nil)
+    (set-marker-insertion-type m-end t))
   )
 
 (defun pgqa-query-to-string (&optional indent)
@@ -1040,6 +1053,157 @@ other parts of the query parts by SQL concatenation operator."
 
   ;; Cleanup.
   (pgqa-delete-sql-string-insertions))
+
+(defun pgqa-create-insertion (start end)
+  "Mark the part of the query within region as an insertion."
+
+  (interactive "r")
+
+  (let ((ins-start start)
+	(ins-end end)
+	(context)
+	(matched)
+	(nmatched)
+	(ins-node)
+	(markers)
+	(node-start)
+	(node-end)
+	(insertion)
+	(ins-new-key)
+	(insertion-new)
+	(insertions-reverse)
+	(pushed))
+
+    ;; Mark should now contain the new insertion, not the query. Remember and
+    ;; and deactivate the mark so that parser does not think that the region
+    ;; contains the query to be parsed.
+    (deactivate-mark)
+
+    ;; Make sure we have up-to-date query tree.
+    (pgqa-parse-common nil)
+
+    ;; The `matched' list is for output.
+    (setq context (vector ins-start ins-end matched))
+
+    (pgqa-node-walk pgqa-query-tree 'pgqa-find-insertion-candidates
+		    context)
+
+    ;; Insertion can only be created if exactly one node matches.
+    (setq matched (elt context 2))
+    (setq nmatched (length matched))
+    (if (= nmatched 0)
+	(user-error
+	 "The region contains no potential insertion")
+      (if (> nmatched 1)
+	  (user-error
+	   "The region contains more than one potential insertion"))
+      )
+    (setq ins-node (car matched))
+
+    ;; Make sure that no existing insertion overlaps with the new one.
+    (setq markers (oref ins-node markers))
+    (setq node-start (elt markers 0))
+    (setq node-end (elt markers 1))
+    (dolist (insertion pgqa-sql-string-insertions)
+      (let ((ins-start (oref insertion start))
+	    (ins-end (oref insertion end)))
+	(if (null
+	     (or
+	      (< node-end ins-start)
+	      (> node-start ins-end)))
+	    (user-error "The new insertion overlaps with existing one."))
+	)
+      ;; Since adding element to the list head is easier than adding it to the
+      ;; end, use this iteration to construct a list ordered in the reverse
+      ;; order. Thus we can also use `push' when adding the new insertion to
+      ;; the list.
+      (push insertion insertions-reverse))
+
+    ;; Read insertion key and check it.
+    (setq ins-new-key (read-from-minibuffer "Insertion key: "))
+    (if (string-match "\\s-" ins-new-key)
+	(user-error "The insertion key must not contain whitespace characters"))
+
+    ;; Replace the original text with the key.
+    (atomic-change-group
+      ;; Temporarily change the marker insertion type so that it the inserted
+      ;; text does not move it ahead.
+      (cl-assert (marker-insertion-type node-start))
+      (set-marker-insertion-type node-start nil)
+
+      (delete-region node-start node-end)
+
+      (save-excursion
+	(goto-char node-start)
+	(insert ins-new-key))
+
+      ;; Restore the original insertion type.
+      (set-marker-insertion-type node-start t))
+
+    ;; Create the new insertion.
+    (setq insertion-new (make-instance
+			 'pgqa-query-string-insertion
+			 :key ins-new-key))
+
+    ;; Assign it markers ...
+    (pgqa-set-insertion-markers insertion-new
+				node-start
+				(+ node-start (string-width ins-new-key)))
+
+    ;; ... and face.
+    (pgqa-set-sql-string-insertion-face (list insertion-new))
+
+    ;; Add it to the list of existing insertions. Make sure the insertion is
+    ;; added to the correct position in the list.
+    (setq pgqa-sql-string-insertions nil)
+    (dolist (insertion insertions-reverse)
+      (let ((ins-end (oref insertion end))
+	    (ins-start-new (oref insertion-new start)))
+	;; Given that ins-end is descending, the new insertion precedes the
+	;; existing one if it's at higher position.
+	(when (> ins-start-new ins-end)
+	  (push insertion-new pgqa-sql-string-insertions)
+	  (setq pushed t)))
+      ;; Push the existing insertion.
+      (push insertion pgqa-sql-string-insertions))
+
+    ;; If the new insertion hasn't been pushed so far, it must be in front of
+    ;; all the existing ones or it's the first one.
+    (when (null pushed)
+      (when (> (length insertions-reverse) 0)
+	(setq insertion (car pgqa-sql-string-insertions))
+	(cl-assert (< (oref insertion-new end) (oref insertion start))))
+
+      (push insertion-new pgqa-sql-string-insertions))
+    )
+  )
+
+(defun pgqa-find-insertion-candidates (node context)
+  "Find nodes in the region that can be turned into SQL string insertion"
+
+  (let* ((reg-start (elt context 0))
+	 (reg-end (elt context 1))
+	 (output (elt context 2))
+	 (markers (oref node markers))
+	 (node-start (elt markers 0))
+	 (node-end (elt markers 1)))
+    ;; Does the node fit into the region?
+    (if (and (>= node-start reg-start) (<= node-end reg-end))
+	;; Currently we create insertion for table name, column
+	;; reference, numeric literal and string literal.
+	(let ((cn (eieio-object-class-name node)))
+	  (when (or
+		 (and
+		  (eq cn 'pgqa-from-list-entry)
+		  (string= (oref node kind) "table"))
+		 (eq cn 'pgqa-obj)
+		 (eq cn 'pgqa-number)
+		 (eq cn 'pgqa-string))
+	    (push node output)
+	    (aset context 2 output)))
+      )
+    )
+  )
 
 (defcustom pgqa-database "postgres"
   "Name of database to which `pgqa-send-region' function connects."

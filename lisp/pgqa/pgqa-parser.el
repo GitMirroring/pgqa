@@ -1457,7 +1457,7 @@ it's replaced."
 	(progn
 	  (pgqa-setup-query-gui result nil)
 	  (pgqa-set-query-faces result)
-	  (pgqa-set-sql-string-insertion-face))
+	  (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
       ;; Except for batch mode, the query should always have the markers
       ;; set. This is important so that we know at which position deparsing
       ;; should start.
