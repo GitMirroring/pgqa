@@ -1617,6 +1617,10 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
     (if (null leading-whitespace)
 	(oset state result init-str))
 
+    ;; XXX Should we adjust `init-col' / `init-pos' fields of the state?
+    (if quoted
+	(oset state result (concat (oref state result) "'")))
+
     (atomic-change-group
       ;; The dump should also be in the atomic block, because of marker
       ;; changes.
@@ -1639,7 +1643,9 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
 	      (res-end))
 	  (if quoted
 	      (progn
-		(setq result (format "'%s'" result))
+		(if quoted
+		    (setq result (concat (oref state result) "'")))
+
 		;; If the last insertion is not followed by another part of
 		;; the query and if the query does not end with a semicolon,
 		;; the query string ends with " || ''". It's easier to remove
