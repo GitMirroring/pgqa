@@ -50,6 +50,7 @@ This file documents PGQA, PostgreSQL Query Analyzer.
 * Getting Started::
 * Query Parsing::
 * Query Formatting::
+* Treating Query as SQL String::
 @end menu
 
 @node Introduction
@@ -439,4 +440,70 @@ to be set.
 @code{pgqa-print-as} setting determines whether expression or table
 alias will be denoted by the @code{AS} keyword.
 
+@node    Treating Query as SQL String
+@chapter Treating Query as SQL String
+
+@noindent
+Sometimes it's useful to have application (typically PL/pgSQL
+function, see
+@uref{https://www.postgresql.org/docs/10/static/plpgsql-statements.html#PLPGSQL-STATEMENTS-EXECUTING-DYN,
+Executing Dynamic Commands}) construct the SQL query in a form of SQL
+string. The PGQA mode supports this approach by providing the
+following functions.
+
+@noindent
+@code{pgqa-query-to-string} converts the query in the current region
+to an SQL string. Formatting of the query is controlled by the same
+customization as if it was performed by
+@code{pgqa-format-query}. Likewise, if a prefix argument is passed,
+the function interprets it as the desired indentation of the resulting
+query.
+
+@noindent
+The @code{pgqa-query-to-string} function can be executed by @kbd{C-c
+@{} key sequence.
+
+@noindent
+@code{pgqa-create-insertion} turns text in the current region into an
+``SQL insertion''. The next call of @code{pgqa-query-to-string} will
+not convert this part into the SQL string. Instead, the conversion to
+the SQL string will stop just in front of the insertion and continue
+after that. The insertion will be separated from the preceding and the
+following SQL strings by SQL concatenation operator (@code{||}).
+
+@noindent
+For example, if @code{foo} in the following query is marked
+
+@example
+SELECT * FROM foo WHERE i = 1
+@end example
+
+@noindent
+and @code{pgqa-create-insertion} is called, user is prompted for an
+``Insertion key''. Assuming that PL/pgSQL variable @code{v_table} will
+be used to provide the table name, @code{v_table} seems like a
+suitable key. Once the insertion is there, @code{pgqa-query-to-string}
+produces this query string:
+
+@noindent
+@example
+'SELECT * FROM ' || v_table || ' WHERE i = 1'
+@end example
+
+@noindent
+@code{pgqa-string-to-query} function does the oposite to
+@code{pgqa-query-to-string}, i.e. it converts SQL string to the actual
+query. If the query string contains unquoted parts separated from the
+rest by SQL concatenation operator (@code{||}), these are treated as
+SQL insertions.
+
+@noindent
+PGQA remembers the region used as input by
+@code{pgqa-string-to-query}. Thus, after you've modified the query
+(which might include addition of new insertions), you do not need to
+mark the query again before calling @code{pgqa-query-to-string}.
+
+@noindent
+The @code{pgqa-string-to-query} function can be executed by @kbd{C-c
+@}} key sequence.
 @bye
