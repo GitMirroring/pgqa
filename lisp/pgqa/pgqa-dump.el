@@ -363,7 +363,10 @@ indented."
 	  (oset state indent-top-expr 1)
 	;; The additional space can affect indent-top-expr.
 	(progn
-	  ;; TODO Put the following into a separate function?
+	  ;; TODO 1. Put the following into a separate function, 2. define
+	  ;; :initform nil for all slots so that the tests are consistent
+	  ;; (here as well as during the actual dump, and in the walker
+	  ;; function).
 	  (let ((top-clauses)
 		(max-width 0)
 		(indent-expr))
@@ -381,15 +384,12 @@ indented."
 		      (push "WHERE" top-clauses))
 		  ))
 
-	    (if (slot-boundp node 'group-having-sort-part)
-		(let ((ghsp (oref node group-having-sort-part)))
-		  (if (slot-boundp ghsp 'group-having)
-		      ;; No need to check for HAVING because it's shorter and
-		      ;; cannot be used w/o GROUP BY.
-		      (push "GROUP BY" top-clauses))
-		  (if (slot-boundp ghsp 'sort)
-		      (push "ORDER BY" top-clauses)))
-	      )
+	    (if (oref node group-by)
+	      (push "GROUP BY" top-clauses))
+	    (if (oref node having)
+	      (push "HAVING" top-clauses))
+	    (if (oref node order-by)
+	      (push "SORT BY" top-clauses))
 
 	    ;; Find out the maximum length.
 	    (dolist (i top-clauses)
@@ -442,18 +442,12 @@ indented."
 	  ;; Update may or may not have FROM clause.
 	  (pgqa-dump from-expr state 0 context)))
 
-    (if (slot-boundp node 'group-having-sort-part)
-	(let* ((ghsp (oref node group-having-sort-part))
-	       (gh (oref ghsp group-having))
-	       (g (oref gh group))
-	       (h (oref gh having))
-	       (s (oref ghsp sort)))
-	  (pgqa-dump g state 0 context)
-	  (if h
-	      (pgqa-dump h state 0 context))
-	  (if s
-	      (pgqa-dump s state 0 context)))
-      )
+    (if (oref node group-by)
+      (pgqa-dump (oref node group-by) state 0 context))
+    (if (oref node having)
+      (pgqa-dump (oref node having) state 0 context))
+    (if (oref node order-by)
+      (pgqa-dump (oref node order-by) state 0 context))
     )
   (pgqa-dump-end node state))
 

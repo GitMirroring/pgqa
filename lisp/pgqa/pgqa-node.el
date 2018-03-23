@@ -154,8 +154,19 @@
    (kind :initarg :kind)
    (target-expr :initarg :target-expr)
    (from-expr :initarg :from-expr)
+
    ;; An instance of `group-having-sort-part' class.
-   (group-having-sort-part :initarg :group-having-sort-part)
+   (group-having-sort-part :initarg :group-having-sort-part
+			   :initform nil)
+
+   ;; The parts `group-having-sort-part'gets flattened into.
+   (group-by :initarg :group-by
+	     :initform nil)
+   (having :initarg :having
+	   :initform nil)
+   (order-by :initarg :order-by
+	     :initform nil)
+
    ;; Table subject to INSERT / UPDATE / DELETE.
    (target-table :initarg :target-table)
    )
@@ -175,8 +186,12 @@
 	(if (slot-boundp fe 'qual)
 	    (pgqa-node-walk (oref fe qual) walker context))))
 
-  (if (slot-boundp node 'group-having-sort-part)
-      (pgqa-node-walk (oref node group-having-sort-part) walker context))
+  (if (oref node group-by)
+    (pgqa-node-walk (oref node group-by) walker context))
+  (if (oref node having)
+    (pgqa-node-walk (oref node having) walker context))
+  (if (oref node order-by)
+    (pgqa-node-walk (oref node order-by) walker context))
 
   (funcall walker node context))
 
@@ -239,6 +254,9 @@
    )
   "Common class for some other which are dumped in similar way.")
 
+(defmethod pgqa-node-walk ((node pgqa-top-clause) walker context)
+  (pgqa-node-walk (oref node expr) walker context))
+
 (defclass pgqa-group-clause (pgqa-top-clause)
   (
    )
@@ -257,47 +275,49 @@
   "ORDER BY clause.")
 
 ;; Wrapper for GROUP BY and HAVING. Since we have a single rule for both (in
-;; order to keep the number of rules for the query reasonably low), it make
+;; order to keep the number of rules for the query reasonably low), it makes
 ;; sense to have both clauses in a single structure. (List could do the work
 ;; but class makes tree walker(s) easier to read.)
+;;
+;; This class is only used at parse time. Once parsing is complete, it gets
+;; flattened.
+;;
+;; As the contained clauses do have their GUI nodes, the only reason for this
+;; class to inherit from `pgqa-node' is that it has to pass region info to the
+;; containing query in the generic way.
 (defclass pgqa-group-having-part (pgqa-node)
   (
    ;; Instance of `pgqa-group-clause'.
-   (group :initarg :group)
+   (group :initarg :group :initform nil)
    ;; Instance of `pgqa-having-clause'.
    (having :initarg :having :initform nil))
   )
-
-;; As the contained clauses do have their GUI nodes, there only reason for
-;; this class to inherit from `pgqa-node' is that it has to pass region info
-;; to the parent node. However there's no need to set markers. Therefore this
-;; function only recureses to children, w/o calling the walker function.
-(defmethod pgqa-node-walk ((node pgqa-group-having-part) walker context)
-  (let ((g (oref node group))
-	(h (oref node having)))
-    (if g
-	(pgqa-node-walk (oref g expr) walker context))
-    (if h
-	(pgqa-node-walk (oref h expr) walker context))))
 
 ;; Like above, possibly including ORDER BY.
 (defclass pgqa-group-having-sort-part (pgqa-node)
   (
    ;; Instance of `pgqa-group-having-part'.
-   (group-having :initarg :group-having)
+   (group-having :initarg :group-having :initform nil)
 
    ;; Instance of `pgqa-sort-clause'.
    (sort :initarg :sort :initform nil))
 
   "GROUP BY (possibly including HAVING) and ORDER BY expressions.")
 
-(defmethod pgqa-node-walk ((node pgqa-group-having-sort-part) walker context)
-  (let ((gh (oref node group-having))
-	(s (oref node sort)))
-    (if gh
-	(pgqa-node-walk gh walker context))
-    (if s
-	(pgqa-node-walk (oref s expr) walker context))))
+;; Flatten the parse-time classes like `pgqa-group-having-sort-part'.
+(defun pgqa-flatten-query-tree (node context)
+  (if (eq (eieio-object-class node) 'pgqa-query)
+      (let ((ghs (oref node group-having-sort-part))
+	    (gh))
+	(when ghs
+	  (setq gh (oref ghs group-having))
+	  (oset node group-by (oref gh group))
+	  (oset node having (oref gh having))
+	  (oset node order-by (oref ghs sort))
+
+	  ;; The slot is no longer needed.
+	  (oset node group-having-sort-part nil))))
+  )
 
 (defclass pgqa-func-call (pgqa-node)
   (

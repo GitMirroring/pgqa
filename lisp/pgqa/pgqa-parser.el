@@ -1449,6 +1449,10 @@ it's replaced."
 
   ;; Only update the existing tree if parsing did complete.
   (when (null pgqa-parse-error)
+    ;; Flatten the nodes we only needed for parsing. Use the walker machinery
+    ;; to ensure recursion into subqueries.
+    (pgqa-node-walk result 'pgqa-flatten-query-tree nil)
+
     ;; TODO Reconsider placing of the atomic-change-group form so they are not
     ;; nested.
     ;;
