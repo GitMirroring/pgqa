@@ -152,8 +152,10 @@
 (defclass pgqa-query (pgqa-node)
   (
    (kind :initarg :kind)
-   (target-expr :initarg :target-expr)
-   (from-expr :initarg :from-expr)
+   (target-expr :initarg :target-expr
+		:initform nil)
+   (from-expr :initarg :from-expr
+	      :initform nil)
 
    ;; An instance of `group-having-sort-part' class.
    (group-having-sort-part :initarg :group-having-sort-part
@@ -168,18 +170,19 @@
 	     :initform nil)
 
    ;; Table subject to INSERT / UPDATE / DELETE.
-   (target-table :initarg :target-table)
+   (target-table :initarg :target-table
+		 :initform nil)
    )
   "A generic SQL query (or subquery).")
 
 (defmethod pgqa-node-walk ((node pgqa-query) walker context)
-  (if (slot-boundp node 'target-expr)
+  (if (oref node target-expr)
       (pgqa-node-walk (oref node target-expr) walker context))
 
-  (if (slot-boundp node 'target-table)
+  (if (oref node target-table)
       (pgqa-node-walk (oref node target-table) walker context))
 
-  (if (slot-boundp node 'from-expr)
+  (if (oref node from-expr)
       (let ((fe (oref node from-expr)))
 	(if (oref fe from-list)
 	    (pgqa-node-walk-list (oref fe from-list) walker context))

@@ -363,20 +363,17 @@ indented."
 	  (oset state indent-top-expr 1)
 	;; The additional space can affect indent-top-expr.
 	(progn
-	  ;; TODO 1. Put the following into a separate function, 2. define
-	  ;; :initform nil for all slots so that the tests are consistent
-	  ;; (here as well as during the actual dump, and in the walker
-	  ;; function).
+	  ;; TODO Put the following into a separate function
 	  (let ((top-clauses)
 		(max-width 0)
 		(indent-expr))
-	    (if (slot-boundp node 'target-expr)
+	    (if (oref node target-expr)
 		(push "SELECT" top-clauses))
 
-	    (if (slot-boundp node 'target-table)
+	    (if (oref node target-table)
 		(push "UPDATE" top-clauses))
 
-	    (if (slot-boundp node 'from-expr)
+	    (if (oref node from-expr)
 		(let ((fe (oref node from-expr)))
 		  (if (> (length (oref fe from-list)) 0)
 		      (push "FROM" top-clauses))
