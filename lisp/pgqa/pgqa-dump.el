@@ -770,22 +770,6 @@ indented."
     (pgqa-dump expr state indent-clause context))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-group-having-part) state indent context)
-  (let ((g (oref node group))
-	(h (oref node having)))
-    (if g
-	(pgqa-dump g state indent context))
-    (if h
-	(pgqa-dump h state indent context))))
-
-(defmethod pgqa-dump ((node pgqa-group-having-sort-part) state indent context)
-  (let ((gh (oref node group-having))
-	(s (oref node sort)))
-    (if g
-	(pgqa-dump gh state indent context))
-    (if s
-	(pgqa-dump s state indent context))))
-
 (defmethod pgqa-dump ((node pgqa-func-call) state indent context)
   "Print out function call"
 
