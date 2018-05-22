@@ -157,7 +157,8 @@
    (from-expr :initarg :from-expr
 	      :initform nil)
 
-   ;; An instance of `group-having-sort-part' class.
+   ;; An instance of `group-having-sort-part' class. Only used at parse time,
+   ;; then converted to group-by, having and order-by below.
    (group-having-sort-part :initarg :group-having-sort-part
 			   :initform nil)
 
@@ -213,7 +214,7 @@
    ;; Instance of pgqa-from-list-entry-alias.
    (alias :initarg :alias)
    ;; For a simple entry, the value is one of "table", "function", "query",
-   ;; "values". For join it's "left", "rignt", "full" (nil implies inner join
+   ;; "values". For join it's "left", "right", "full" (nil implies inner join
    ;; as long as 'args has 2 elements).
    (kind :initarg :kind)
 
@@ -248,9 +249,7 @@
   )
 
 ;; This class exists primarily for pgq-dump. Top-level clauses that contain a
-;; single expression should be represented by its subclass. XXX Shouldn't
-;; SELECT use this approach too, even though it actually contains comma
-;; operator?)
+;; single expression should be represented by its subclass.
 (defclass pgqa-top-clause (pgqa-node)
   (
    (expr :initarg :expr)
@@ -379,6 +378,7 @@
 
 (defclass pgqa-operator (pgqa-expr)
   (
+   ;; TODO Rename to 'code ?
    (op :initarg :op)
 
    ;; Region info and marker of the operator string(s) is stored separate so
@@ -409,12 +409,29 @@ operator. nil indicates it's a prefix operator.")
 	  (funcall walker gui context))))
   (funcall walker node context))
 
+;; Some nodes are actually plain lists, but it's easier to work with a class
+;; because it has a name.
+(defclass pgqa-node-list (pgqa-operator)
+  (
+   (op :initarg op :initform ",")
+   (prec :initarg prec :initform pgqa-precedence-comma)
+   )
+
+  "List of nodes."
+  )
+
+(defclass pgqa-target-list (pgqa-node-list)
+  (
+   )
+  "Query target list.")
+
 (defclass pgqa-target-entry (pgqa-node)
   (
    (expr :initarg :expr)
    (alias :initarg :alias)
    )
-  "Target list entry")
+  "Target list entry"
+  )
 
 (defmethod pgqa-node-walk ((node pgqa-target-entry) walker context)
   (pgqa-node-walk (oref node expr) walker context)

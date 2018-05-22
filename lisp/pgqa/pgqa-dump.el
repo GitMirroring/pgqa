@@ -110,6 +110,8 @@
 ;; XXX If adding a new field, check if it's subject to backup / restore by
 ;; pgqa-dump method of pgqa-operator class. (Is this backup / restore worth
 ;; separate functions?)
+;;
+;; TODO Rename to pgqa-dump-state ?
 (defclass pgqa-deparse-state ()
   (
    (indent
@@ -884,12 +886,10 @@ indented."
   (let* ((args (oref node args))
 	 (nargs (length args))
 	 (op (oref node op))
+	 (is-list (object-of-class-p node 'pgqa-node-list))
 	 (is-unary
 	  (null
-	   (or (cdr args)
-	       ;; comma operator can have a single arg, so test explicitly.
-	       (string= op ","))))
-	 (is-comma (string= op ","))
+	   (or (cdr args) is-list)))
 	 (is-cast (string= op "::"))
 	 (i 0)
 	 (multiline
@@ -902,7 +902,7 @@ indented."
       (let* ((parens (pgqa-child-op-needs-parens node arg))
 	     (state-backup)
 	     (arg-is-operator (object-of-class-p arg 'pgqa-operator))
-	     (arg-is-comma (and arg-is-operator (string= (oref arg op) ",")))
+	     (arg-is-list (object-of-class-p arg 'pgqa-node-list))
 	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
 	     ;; FROM list entry?
 	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
@@ -918,7 +918,7 @@ indented."
 	    (let ((omit-space))
 
 	      ;; Never put space in front of comma or cast operator.
-	      (setq omit-space (or is-comma is-cast))
+	      (setq omit-space (or is-list is-cast))
 
 	      ;; Should each arg start at a new line?
 	      (if multiline
@@ -978,7 +978,7 @@ indented."
 		(pgqa-indent-operator-first-argument state indent i)
 	      )
 
-	  (if (and is-comma (null arg-multiline))
+	  (if (and is-list (null arg-multiline))
 	      (if (or
 		   ;; If an "ordinary" expression follows a multi-line
 		   ;; operator within comma operator (e.g. SELECT list), break
@@ -1069,7 +1069,7 @@ indented."
 		       ;;
 		       ;; TODO Verify the behavior when the last expression of
 		       ;; the row is a multi-line operator.
-		       (or (null arg-is-comma) (= (length (oref arg args)) 1)))
+		       (or (null arg-is-list) (= (length (oref arg args)) 1)))
 		  (pgqa-deparse-newline state (1+ indent)))
 	      ;; Never space in front of ")".
 	      (oset state next-space 0)

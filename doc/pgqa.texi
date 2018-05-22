@@ -48,6 +48,7 @@ This file documents PGQA, PostgreSQL Query Analyzer.
 @menu
 * Introduction::
 * Getting Started::
+* Customization::
 * Query Parsing::
 * Query Formatting::
 * Treating Query as SQL String::
@@ -105,8 +106,25 @@ mode.
 Once the mode has been activated, "PGQA" string should appear in the mode
 line.
 
+@node           Customization
+@chapter        Customization
+
+@noindent
+@kbd{C-c +} key sequence runs @code{pgqa-customize} command which
+opens a window containing all customization settings of the PGQA
+mode. Particular settings are explained in the related sections.
+
 @node    Query Parsing
 @chapter Query Parsing
+
+@menu
+* Interactive Mode Parsing::
+* Batch Mode Parsing::
+* Parsing Customization::
+@end menu
+
+@node Interactive Mode Parsing,,, Query Parsing
+@section Interactive Mode
 
 @noindent
 If the PGQA mode is active, @kbd{C-c >} key sequence runs command
@@ -138,16 +156,49 @@ region contents.
 The region is remembered, so the there's no need to select the query
 again before the next run of @code{pgqa-parse}.
 
+@node Batch Mode Parsing, Parsing Customization,, Query Parsing
+@section Batch Mode
+
+PGQA can parse query in batch mode. To ensure that the code gets
+loaded, add the containing directory to the value of
+@env{EMACSLOADPATH}. For example (the initial colon ensures that the
+existing value of @var{load-path} variable is not discarded):
+
+@example
+export EMACSLOADPATH=:~/.emacs.d/lisp/pgqa/
+@end example
+
+@noindent
+Then run GNU Emacs this way (query.sql is the file containing your SQL query):
+
+@example
+emacs -batch --insert query.sql -l pgqa.el -f pgqa-parse-query-batch
+@end example
+
+@noindent
+The (raw) query will be sent to the standard output.
+
+@node Parsing Customization,, Batch Mode Parsing, Query Parsing
+@section Customization
+
+This section summarizes the subset of customization settings
+(@pxref{Customization}) that affect SQL query parsing.
+
+@noindent
+@code{pgqa-query-tree-buffer} contains name of the buffer that shows
+tree of the last successfully parsed query in machine-readable
+form. If the value is @code{nil}, the query tree is not displayed.
+
 @node    Query Formatting
 @chapter Query Formatting
 
 @menu
-* Interactive Mode::
-* Batch Mode::
-* Customization::
+* Interactive Mode Formatting::
+* Batch Mode Formatting::
+* Formatting Customization::
 @end menu
 
-@node Interactive Mode
+@node Interactive Mode Formatting, Batch Mode Formatting, , Query Formatting
 @section Interactive Mode
 
 If the PGQA mode is active, @kbd{C-c <} key sequence runs command
@@ -188,36 +239,30 @@ key sequence is automatically bound to the command.
 @noindent
 @code{fill-column} variable is honored during the formatting.
 
-@node Batch Mode
+@node Batch Mode Formatting, Formatting Customization, Interactive Mode Formatting, Query Formatting
 @section Batch Mode
 
-PGQA can be used to format queries in batch mode. To ensure that the code gets
-loaded, add the containing directory to the value of @env{EMACSLOADPATH}. For
-example (the initial colon ensures that the existing value of @var{load-path}
-variable is not discarded):
-
-@example
-export EMACSLOADPATH=:~/.emacs.d/lisp/pgqa/
-@end example
+PGQA can be used to format queries in batch mode. This requires
+@env{EMACSLOADPATH} environment variable to be adjusted as described
+in @pxref{Batch Mode Parsing}.
 
 @noindent
-Then run GNU Emacs this way (query.sql is the file containing your SQL query):
+In order to get a query formatted, run GNU Emacs this way (query.sql
+is the file containing your SQL query):
 
 @example
 emacs -batch --insert query.sql -l pgqa.el -f pgqa-format-query-batch
 @end example
 
 @noindent
-The formatted query should be sent to the standard output.
+The formatted query will be sent to the standard output.
 
-@node Customization
+@node Formatting Customization
 @section Customization
 
 @noindent
-This section summarizes the settings that affect SQL query
-formatting. @kbd{C-c +} key sequence runs @code{pgqa-customize}
-command which opens a window containing the related customization
-settings.
+This section summarizes the subset of customization settings
+(@pxref{Customization}) that affect SQL query formatting.
 
 @noindent
 @code{pgqa-multiline-query} setting can effectively disable formatting

@@ -19,6 +19,9 @@
 (require 'semantic/lex)
 (require 'semantic/wisent/comp)
 (require 'pgqa-dump)
+;; pgqa-dump-raw contains macros.
+(eval-when-compile
+  (require 'pgqa-dump-raw))
 
 (setq wisent-parse-verbose-flag t)
 
@@ -904,7 +907,7 @@ whichever is available."
 		 ;; Use pgqa-expr to transfer region info to the containing
 		 ;; node.
 		 (make-instance 'pgqa-expr
-				:args (list tl) ;; `tl' is pgqa-operator
+				:args (list tl) ;; `tl' is pgqa-target-list
 						;; instance (comma).
 				:region (pgqa-union-regions
 					 $region1 nil nil last)))
@@ -943,14 +946,10 @@ whichever is available."
 	       )
 	      )
 
-	     ;; Comma is treated like an operator with the lowest possible
-	     ;; precedence (so that it does not enforce unnecessary braces).
 	     (target-list
 	      ((target-entry)
-	       (make-instance 'pgqa-operator
-			      :op ","
+	       (make-instance 'pgqa-target-list
 			      :args (list $1)
-			      :prec pgqa-precedence-comma
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
@@ -1187,7 +1186,6 @@ whichever is available."
 	      ((GROUP BY sort-group-list)
 	       (make-instance 'pgqa-group-clause
 			      :expr $3 ;; $3 is pgqa-operator instance
-				       ;; (comma).
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
 	       )
@@ -1196,8 +1194,7 @@ whichever is available."
 	     (having-clause
 	      ((HAVING sort-group-list)
 	       (make-instance 'pgqa-having-clause
-			      :expr $2 ;; $3 is pgqa-operator instance
-				       ;; (comma).
+			      :expr $2 ;; $3 is pgqa-target-list instance.
 			      :region (pgqa-union-regions
 				       $region1 nil nil $2))
 	       )
@@ -1206,8 +1203,7 @@ whichever is available."
 	     (sort-clause
 	      ((ORDER BY sort-group-list)
 	       (make-instance 'pgqa-sort-clause
-			      :expr $3 ;; $3 is pgqa-operator instance
-				       ;; (comma).
+			      :expr $3 ;; $3 is pgqa-target-list instance
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
 	       )
@@ -1234,9 +1230,10 @@ whichever is available."
 					  :region (oref arg region)))
 		     (setq args-new (append args-new (list te)))))
 
-		 ;; Return the comma operator with the argument list replaced.
-		 (oset $1 args args-new)
-		 $1)
+		 (make-instance 'pgqa-target-list
+				:args args-new
+				:region (oref $1 region))
+		 )
 	       )
 	      )
 	     )
@@ -1244,8 +1241,7 @@ whichever is available."
 	   '(
 	     (expr-list
 	      ((expr)
-	       (make-instance 'pgqa-operator
-			      :op ","
+	       (make-instance 'pgqa-node-list
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
 			      :region (pgqa-get-region $region1 $1))
@@ -1395,7 +1391,28 @@ it's replaced."
   (if (and (null text-only)
 	   (or (null (equal major-mode 'pgqa-mode)) noninteractive))
       (setq text-only t))
-  (pgqa-parse-common text-only))
+  (pgqa-parse-common text-only)
+
+  ;; Show the query tree if needed and possible.
+  (when (and (null noninteractive)
+	     pgqa-query-tree-buffer
+	     (equal major-mode 'pgqa-mode))
+    (get-buffer-create pgqa-query-tree-buffer)
+
+    (let ((state))
+      (setq state
+	    (make-instance 'pgqa-dump-raw-state
+			   :node-start 'pgqa-node-to-lisp-start
+			   :node-end 'pgqa-node-to-lisp-end
+			   :result ""))
+
+      (pgqa-dump-raw pgqa-query-tree state 0)
+
+      (with-current-buffer pgqa-query-tree-buffer
+	(atomic-change-group
+	  (erase-buffer)
+	  (insert (oref state result))))))
+)
 
 ;; text-only tells that no markers, overlays, faces, etc. should be added to
 ;; the query.

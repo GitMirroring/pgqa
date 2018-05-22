@@ -88,6 +88,7 @@ Can only be set if `pgqa-multiline-query' is set."
 
   :type 'boolean)
 
+;; TODO Rename so that it's formatting-specific.
 (defun pgqa-check-customizations ()
   "Throw `user-error' if value of any custom variable is illegal."
 
@@ -641,6 +642,26 @@ from first position of the query."
    ;; Set the insertion face.
    (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
  )
+
+(defun pgqa-parse-query-batch ()
+  "Read SQL query from the standard input, parse it and write it to the
+standard output."
+
+  (if (null noninteractive)
+      (user-error "pgqa-parse-query-batch function should only be used in
+batch mode"))
+
+  (pgqa-mode)
+
+  (let ((state))
+    (pgqa-parse)
+    (setq state
+	  (make-instance 'pgqa-dump-raw-state
+			 :node-start 'pgqa-node-to-lisp-start
+			 :node-end 'pgqa-node-to-lisp-end
+			 :result ""))
+    (pgqa-dump-raw pgqa-query-tree state 0)
+    (princ (oref state result))))
 
 (defun pgqa-format-query-batch ()
   "Read SQL query from the standard input, format it and write it to the
@@ -1217,6 +1238,14 @@ other parts of the query parts by SQL concatenation operator."
 
 (defcustom pgqa-psql-output "*pgqa-psql-output*"
   "Name of buffer to which `pgqa-send-region' writes the server response."
+
+  :type 'string)
+
+(defcustom pgqa-query-tree-buffer "*pgqa-query-tree-text*"
+  "Name of buffer to which `pgqa-parse' function writes textual form of the
+query tree.
+
+If nil, then `pgqa-parse' does not converte the tree to text."
 
   :type 'string)
 
