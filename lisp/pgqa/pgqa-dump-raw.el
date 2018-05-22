@@ -225,16 +225,11 @@ representation.")
 
   (when (and (slot-boundp node 'args) (oref node args))
     (cl-assert
-     (eq (eieio-object-class (oref node args)) 'pgqa-operator)
+     (object-of-class-p (oref node args) 'pgqa-node-list)
      nil
-     "Function arguments should have be wrapped in an operator")
+     "Function arguments should have been wrapped in a comma  operator")
 
     (let ((comma-op (oref node args)))
-      (cl-assert
-       (string= (oref comma-op op) ",")
-       nil
-       "Function arguments should have be wrapped in a comma operator")
-
       (pgqa-list-slot-to-lisp comma-op state args (1+ indent))))
 
   (pgqa-dump-raw-node node-end node state indent))
