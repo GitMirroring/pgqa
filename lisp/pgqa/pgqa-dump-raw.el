@@ -211,8 +211,12 @@ representation.")
   (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-top-clause) state indent)
-  ;; All subclasses should implement this method.
-  (error "pgqa-dump-raw not implemented for pgqa-top-clause"))
+  (pgqa-dump-raw-node node-start node state indent)
+
+  (if (slot-boundp node 'expr)
+      (pgqa-node-slot-to-lisp node state expr (1+ indent)))
+
+  (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-func-call) state indent)
   (pgqa-dump-raw-node node-start node state indent)
@@ -259,6 +263,14 @@ representation.")
   (pgqa-dump-raw-node node-start node state indent)
 
   (pgqa-simple-slot-to-lisp node state op (1+ indent))
+  (if (slot-boundp node 'args)
+      (pgqa-list-slot-to-lisp node state args (1+ indent)))
+
+  (pgqa-dump-raw-node node-end node state indent))
+
+(defmethod pgqa-dump-raw ((node pgqa-node-list) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+
   (if (slot-boundp node 'args)
       (pgqa-list-slot-to-lisp node state args (1+ indent)))
 
