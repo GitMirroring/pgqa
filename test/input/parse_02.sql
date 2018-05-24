@@ -1,0 +1,3 @@
+SELECT  *
+FROM    a
+WHERE   i > 0 AND i BETWEEN 1 AND 2 AND j < 0

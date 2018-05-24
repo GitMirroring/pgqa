@@ -20,12 +20,26 @@ INPUT_DIR = ./test/input/
 OUTPUT_DIR = ./test/output/
 CHECK_DIR = ./test/expected/
 
+TESTS_PARSE = parse_01 parse_02
+
 TESTS_FORMAT = format_01 format_02 format_03 format_04 format_05 format_06\
 format_07 format_08 format_09
 
 .PHONY: test
 test:
 	mkdir -p $(OUTPUT_DIR)
+
+	for TEST_NAME in $(TESTS_PARSE); do \
+\
+		echo $$TEST_NAME; \
+\
+		emacs -batch -L $(EMACSLOADPATH) -l pgqa.el \
+--insert $(INPUT_DIR)/$$TEST_NAME.sql -f pgqa-parse-query-batch > \
+./$(OUTPUT_DIR)/$$TEST_NAME.sql \ || exit; \
+\
+		diff -s $(OUTPUT_DIR)/$$TEST_NAME.sql \
+$(CHECK_DIR)/$$TEST_NAME.sql || exit; \
+	done
 
 	for TEST_NAME in $(TESTS_FORMAT); do \
 \
