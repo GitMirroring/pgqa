@@ -1226,6 +1226,16 @@ other parts of the query parts by SQL concatenation operator."
     )
   )
 
+(defcustom pgqa-host "localhost"
+  "Host name to which `pgqa-send-region' function connects."
+
+  :type 'string)
+
+(defcustom pgqa-port "5432"
+  "TCP port to which `pgqa-send-region' function connects."
+
+  :type 'string)
+
 (defcustom pgqa-database "postgres"
   "Name of database to which `pgqa-send-region' function connects."
 
@@ -1233,6 +1243,11 @@ other parts of the query parts by SQL concatenation operator."
 
 (defcustom pgqa-role "postgres"
   "Role that `pgqa-send-region' function uses to connect to database."
+
+  :type 'string)
+
+(defcustom pgqa-psql-path "psql"
+  "Path to psql client application used by `pgqa-send-region' function."
 
   :type 'string)
 
@@ -1264,8 +1279,9 @@ is written to the buffer whose name is in `pgqa-psql-output'."
   (with-current-buffer pgqa-psql-output
     (goto-char (point-max)))
 
-  (call-process-region start end "psql" nil pgqa-psql-output nil
-		       "-U" pgqa-role pgqa-database)
+  (call-process-region start end pgqa-psql-path  nil pgqa-psql-output nil
+		       "-U" pgqa-role "-h" pgqa-host "-p" pgqa-port
+		       pgqa-database)
   (deactivate-mark)
 
   ;; User should not need to scroll down manually.
