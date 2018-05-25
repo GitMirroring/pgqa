@@ -1264,7 +1264,6 @@ If nil, then `pgqa-parse' does not converte the tree to text."
 
   :type 'string)
 
-;; TODO Documentation.
 (defun pgqa-send-region (start end)
   "Send region to PostgreSQL server, connection to which is specified using
 `pgqa-database' and `pgqa-role' customization variebles. The server response

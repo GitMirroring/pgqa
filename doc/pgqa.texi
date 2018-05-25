@@ -51,6 +51,7 @@ This file documents PGQA, PostgreSQL Query Analyzer.
 * Customization::
 * Query Parsing::
 * Query Formatting::
+* Sending SQL Queries to Database::
 * Treating Query as SQL String::
 @end menu
 
@@ -484,6 +485,61 @@ to be set.
 @noindent
 @code{pgqa-print-as} setting determines whether expression or table
 alias will be denoted by the @code{AS} keyword.
+
+@node Sending SQL Queries to Database
+@chapter Sending SQL Queries to Database
+
+@menu
+* Customization of Query Execution::
+@end menu
+
+@noindent
+If region has been marked and if it contains an SQL query,
+@code{pgqa-send-region} function can be used to send it to
+(PostgreSQL) database server. The output will be written (appended) to
+buffer whose name is in the @code{pgqa-psql-output} variable. (If the
+region contents is not a valid SQL query, it'll be sent but the
+appropriate error message will appear in the output buffer instead of
+query result.)
+
+@noindent
+@code{C-c )} key sequence can be used to invoke the
+@code{pgqa-send-region} function.
+
+@node Customization of Query Execution,,, Sending SQL Queries to Database
+@section Customization
+
+This section summarizes the subset of customization settings
+(@pxref{Customization}) that affect SQL query parsing.
+
+@noindent
+@code{pgqa-host} variable specifies network name of the machine on
+which PostgreSQL server is running. The default value is
+@code{localhost}.
+
+@noindent
+@code{pgqa-port} variable specifies TCP port on which PostgreSQL
+server is running. The default value is @code{5432}.
+
+@noindent
+@code{pgqa-database} variable specifies name of the database to which
+the @code{pgqa-send-region} function will send queries. The default
+value is @code{postgres}.
+
+@noindent
+@code{pgqa-role}variable specifies the role (user) that the
+@code{pgqa-send-region} function uses to connect to the database. The
+default value is @code{postgres}.
+
+@noindent
+@code{pgqq-psql-path} variable specifies path to the @code{psql}
+client appication that @code{pgqa-send-region} function uses to
+connect to database. The default value is @code{psql}.
+
+@noindent
+@code{pgqa-query-tree-buffer} variable specifies name of the buffer
+that will receive response of the PostgreSQL database server to the
+query. The default value is @code{*pgqa-psql-output*}.
 
 @node    Treating Query as SQL String
 @chapter Treating Query as SQL String
