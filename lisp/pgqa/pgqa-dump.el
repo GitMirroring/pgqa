@@ -921,10 +921,9 @@ indented."
 	      (setq omit-space (or is-list is-cast))
 
 	      ;; Should each arg start at a new line?
-	      (if multiline
-		  (progn
-		    (pgqa-deparse-newline state indent)
-		    (setq omit-space t)))
+	      (when multiline
+		(pgqa-deparse-newline state indent)
+		(setq omit-space t))
 
 	      (if omit-space
 	      	  (oset state next-space 0))
@@ -979,7 +978,8 @@ indented."
 	      )
 
 	  (if (and is-list (null arg-multiline))
-	      (if (or
+	      (when
+		  (or
 		   ;; If an "ordinary" expression follows a multi-line
 		   ;; operator within comma operator (e.g. SELECT list), break
 		   ;; the line so that the multi-line operator does not share
@@ -999,22 +999,21 @@ indented."
 		   ;; function argument list).
 		   (and pgqa-clause-item-newline (> i 0)
 			(or arg-is-te arg-is-fe)))
-		(progn
-		  (pgqa-deparse-newline state indent)
-		  (oset state next-space 0))))
+
+		(pgqa-deparse-newline state indent)
+		(oset state next-space 0)))
 	  )
 
-	(if parens
-	    (progn
-	      (if multiline
-		  ;; "(" should appear on a new line, indented as the argument
-		  ;; would be if there were no parentheses. (The argument
-		  ;; itself will eventually be given extra indentation.)
-		  (pgqa-indent-operator-first-argument state indent i))
+	(when parens
+	  (if multiline
+	      ;; "(" should appear on a new line, indented as the argument
+	      ;; would be if there were no parentheses. (The argument
+	      ;; itself will eventually be given extra indentation.)
+	      (pgqa-indent-operator-first-argument state indent i))
 
-	      (pgqa-deparse-string state "(" indent)
-	      ;; No space, whatever follows "(".
-	      (oset state next-space 0)))
+	  (pgqa-deparse-string state "(" indent)
+	  ;; No space, whatever follows "(".
+	  (oset state next-space 0))
 
 	;; Comma needs special treatment because it doesn't look nice if it's
 	;; the first character on a line.
@@ -1026,17 +1025,16 @@ indented."
 	;; Serialize the argument now, giving it additional indentation if
 	;; user wants the output structured.
 	(let ((indent-extra 0))
-	  (if multiline
-	      (progn
-		(setq indent-extra (1+ indent-extra))
-		;; The extra indentation due to parentheses, mentioned above.
-		(if parens
-		    (setq indent-extra (1+ indent-extra)))))
+	  (when multiline
+	    (setq indent-extra (1+ indent-extra))
+	    ;; The extra indentation due to parentheses, mentioned above.
+	    (if parens
+		(setq indent-extra (1+ indent-extra))))
 	  (setq indent-arg (+ indent indent-extra))
 	  ;; Operator can be contained in an SQL string insertion.
 	  (pgqa-dump-maybe-insertion arg state indent-arg context))
 
-	(if
+	(when
 	    ;; If the argument has reached fill-column, line should have
 	    ;; broken in front of the argument. So restore the previous state
 	    ;; and dump the argument again, with fill-column temporarily
@@ -1045,48 +1043,43 @@ indented."
 	    (and
 	     (>= (oref state next-column) fill-column)
 	     (< i (1- nargs)))
-	    (progn
-	      (pgqa-deparse-state-set-attrs state state-backup)
 
-	      ;; TODO Loop until the line is broken correctly, but don't let
-	      ;; fill-column reach value that lets little or no space on the
-	      ;; line. But only try once if the related custom variable(s)
-	      ;; allow for line break between opening paren and the following
-	      ;; character or closing paren and the preceding character.
-	      (let ((fill-column (1- fill-column)))
-		(pgqa-dump-maybe-insertion arg state indent-arg context))
-	      )
+	  (pgqa-deparse-state-set-attrs state state-backup)
+
+	  ;; TODO Loop until the line is broken correctly, but don't let
+	  ;; fill-column reach value that lets little or no space on the
+	  ;; line. But only try once if the related custom variable(s) allow
+	  ;; for line break between opening paren and the following character
+	  ;; or closing paren and the preceding character.
+	  (let ((fill-column (1- fill-column)))
+	    (pgqa-dump-maybe-insertion arg state indent-arg context))
 	  )
 
-	(if parens
-	    (progn
-	      ;; The closing parenthesis should be on a separate line, like
-	      ;; the opening one.
-	      (if (and multiline
-		       ;; Row expression is not considered a multi-line
-		       ;; operator, so it looks better if the ")" is stuck to
-		       ;; it.
-		       ;;
-		       ;; TODO Verify the behavior when the last expression of
-		       ;; the row is a multi-line operator.
-		       (or (null arg-is-list) (= (length (oref arg args)) 1)))
-		  (pgqa-deparse-newline state (1+ indent)))
-	      ;; Never space in front of ")".
-	      (oset state next-space 0)
-	      (pgqa-deparse-string state ")" indent)))
+	(when parens
+	  ;; The closing parenthesis should be on a separate line, like the
+	  ;; opening one.
+	  (if (and multiline
+		   ;; Row expression is not considered a multi-line operator,
+		   ;; so it looks better if the ")" is stuck to it.
+		   ;;
+		   ;; TODO Verify the behavior when the last expression of the
+		   ;; row is a multi-line operator.
+		   (or (null arg-is-list) (= (length (oref arg args)) 1)))
+	      (pgqa-deparse-newline state (1+ indent)))
+	  ;; Never space in front of ")".
+	  (oset state next-space 0)
+	  (pgqa-deparse-string state ")" indent))
 
-	(if (and is-unary (oref node postfix))
-	    (progn
-	      ;; TODO This part appears above for binary and unary prefix
-	      ;; operators. Move it into a new function
-	      ;; (pgqa-deparse-op-string?)
-	      (if (oref node gui)
-		  (pgqa-dump-start-gui (oref node gui) state))
+	(when (and is-unary (oref node postfix))
+	  ;; TODO This part appears above for binary and unary prefix
+	  ;; operators. Move it into a new function (pgqa-deparse-op-string?)
+	  (if (oref node gui)
+	      (pgqa-dump-start-gui (oref node gui) state))
 
-	      (pgqa-deparse-string state op indent)
+	  (pgqa-deparse-string state op indent)
 
-	      (if (oref node gui)
-		  (pgqa-dump-end-gui (oref node gui) state))))
+	  (if (oref node gui)
+	      (pgqa-dump-end-gui (oref node gui) state)))
 
 	(setq i (1+ i))
 
