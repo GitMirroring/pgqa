@@ -775,18 +775,33 @@ indented."
 (defmethod pgqa-dump ((node pgqa-func-call) state indent context)
   "Print out function call"
 
+  ;; Dump the function name and use pgqa-dump-start / pgqa-dump-end to mark
+  ;; set the region of the operator string. This is needed so we can
+  ;; eventually assign face to the string.
+  (pgqa-dump-start (nth 0 (oref node gui)) state)
   (pgqa-dump (oref node name) state indent context)
+  (pgqa-dump-end (nth 0 (oref node gui)) state)
 
   ;; No space between function name and the parenthesis.
   (oset state next-space 0)
+
+  ;; Adjust the GUI node of the left parenthesis.
+  (pgqa-dump-start (nth 1 (oref node gui)) state)
   (pgqa-deparse-string state "(" indent)
+  (pgqa-dump-end (nth 1 (oref node gui)) state)
+
   (let ((args (oref node args)))
     (if (> (length args) 0)
 	(pgqa-dump args state indent context)))
   ;; Likewise, no space after.
   (oset state next-space 0)
+
+  ;; Adjust the GUI node of the right parenthesis.
+  (pgqa-dump-start (nth 2 (oref node gui)) state)
   (pgqa-deparse-string state ")" indent)
+  (pgqa-dump-end (nth 2 (oref node gui)) state)
 )
+
 
 (defmethod pgqa-dump ((node pgqa-string) state indent context)
   "Dump a string constant."

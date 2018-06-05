@@ -290,7 +290,9 @@ characters."
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
 					   $region3 $3)
-	      :gui '(pgqa-gui-node :region (car $region2))))
+	      :gui '(pgqa-gui-node
+		     :region (car $region2)
+		     :parent-kind 'operator)))
   (if prec-nonterm
       (list pattern prec-nonterm action)
     (list pattern action)))
@@ -314,7 +316,8 @@ characters."
 	      :prec prec
 	      :region '(pgqa-union-regions $region1 $1
 					   $region2 $2)
-	      :gui '(pgqa-gui-node :region (car $region1))))
+	      :gui '(pgqa-gui-node :region (car $region1)
+				   :parent-kind 'operator)))
   (if prec-nonterm
       (list pattern prec-nonterm action)
     (list pattern action)))
@@ -332,7 +335,9 @@ characters."
 	      :postfix t
 	      :region '(pgqa-union-regions $region1 $1
 					   $region2 $2)
-	      :gui '(pgqa-gui-node :region (car $region2))))
+	      :gui '(pgqa-gui-node
+		     :region (car $region2)
+		     :parent-kind 'operator)))
   (if prec-nonterm
       (list pattern prec-nonterm action)
     (list pattern action))
@@ -690,9 +695,11 @@ whichever is available."
 
 		  :gui '(list
 			 ;; The BETWEEN keyword.
-			 (pgqa-gui-node :region (car $region2))
+			 (pgqa-gui-node :region (car $region2)
+					:parent-kind 'operator)
 			 ;; The AND keyword.
-			 (pgqa-gui-node :region (car $region4)))
+			 (pgqa-gui-node :region (car $region4)
+					:parent-kind 'operator))
 		  )
 	    )
 	   )
@@ -777,7 +784,23 @@ whichever is available."
 	     		     :name $1
 	     		     :args $3
 	     		     :region (pgqa-union-regions $region1 $1
-	     						 $region4 $4))
+							 $region4 $4)
+			     :gui (list
+				   ;; The function name.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region1)
+				    :parent-kind 'func-call)
+				   ;; Left parenthesis.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region2)
+				    :parent-kind 'func-call)
+				   ;; Right parenthesis.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region4)
+				    :parent-kind 'func-call)))
 	      )
 
 	     ((sql-object ?\( ?\))
@@ -785,7 +808,23 @@ whichever is available."
 			     :name $1
 			     :args nil
 			     :region (pgqa-union-regions $region1 $1
-							 $region3 $3))
+							 $region3 $3)
+			     :gui (list
+				   ;; The function name.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region1)
+				    :parent-kind 'func-call)
+				   ;; Left parenthesis.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region2)
+				    :parent-kind 'func-call)
+				   ;; Right parenthesis.
+				   (make-instance
+				    pgqa-gui-node
+				    :region (car $region3)
+				    :parent-kind 'func-call)))
 	      )
 	     )
 
@@ -1109,7 +1148,23 @@ whichever is available."
 	      ((sql-object ?\( expr-list ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region4 $4))
 		      (fc (make-instance 'pgqa-func-call :name $1 :args $3
-					 :region reg-fc))
+					 :region reg-fc
+					 :gui (list
+					       ;; The function name.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region1)
+						:parent-kind 'func-call)
+					       ;; Left parenthesis.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region2)
+						:parent-kind 'func-call)
+					       ;; Right parenthesis.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region4)
+						:parent-kind 'func-call))))
 		      (alias-expr $5))
 		 (make-instance 'pgqa-from-list-entry :kind "function"
 				:args (list fc)
@@ -1121,7 +1176,23 @@ whichever is available."
 	      ((sql-object ?\( ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region3 $3))
 		      (fc (make-instance 'pgqa-func-call :name $1 :args nil
-					 :region reg-fc)))
+					 :region reg-fc
+					 :gui (list
+					       ;; The function name.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region1)
+						:parent-kind 'func-call)
+					       ;; Left parenthesis.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region2)
+						:parent-kind 'func-call)
+					       ;; Right parenthesis.
+					       (make-instance
+						'pgqa-gui-node
+						:region (car $region3)
+						:parent-kind 'func-call)))))
 		 (make-instance 'pgqa-from-list-entry :kind "function"
 				:args (list fc)
 				:alias $4

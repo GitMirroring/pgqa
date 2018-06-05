@@ -43,11 +43,24 @@
 ;; pgqa-setup-node-gui.
 (defclass pgqa-gui-node (pgqa-node)
   (
+   ;; Currently 'operator or 'func-call. Both for the sake of highlighting.
+   (parent-kind
+    :initarg :parent-kind
+    :documentation "The kind of the owning node"
+    )
    )
   )
 
 (defmethod pgqa-node-walk ((node pgqa-gui-node) walker context)
   (funcall walker node context))
+
+;; gui can be either a single instance of pgqa-gui-node or a list of them.
+(defun pgqa-walk-gui (node walker context)
+  (let ((gui (oref node gui)))
+    (if (listp gui)
+	(pgqa-node-walk-list gui walker context)
+      (funcall walker gui context)))
+  )
 
 (defclass pgqa-expr (pgqa-node)
   (
@@ -102,9 +115,20 @@
       (if (slot-boundp node 'markers)
 	  (let* ((m (oref node markers))
 		 (m-start (elt m 0))
-		 (m-end (elt m 1)))
+		 (m-end (elt m 1))
+		 (kind (oref node parent-kind))
+		 (face))
+
+	    (if (eq kind 'operator)
+		(setq face 'pgqa-operator-face)
+	      (if (eq kind 'func-call)
+		  (setq face 'pgqa-func-call-face)
+		(error
+		 (format
+		  "Unrecognized kind of gui node parent: %s"
+		  kind))))
 	    (put-text-property m-start m-end
-			       'font-lock-face 'pgqa-operator-face))
+			       'font-lock-face face))
 	)
     )
   )
@@ -228,9 +252,10 @@
 	  (pgqa-node-walk (car args) walker context)
 	  (pgqa-node-walk (car (cdr args)) walker context)
 	  (pgqa-node-walk (oref node qual) walker context))
-      ;; Query needs recursive processing.
-      (if (eq (eieio-object-class-name (car args)) 'pgqa-query)
-	  (pgqa-node-walk (car args) walker context)))
+      ;; Process the single argument (query, function, ...).
+      (cl-assert (= (length args) 1) nil
+		 "from-list entry has incorrect number of arguments")
+      (pgqa-node-walk (car args) walker context))
     (funcall walker node context)))
 
 ;; TODO Store argument list to :args if the alias has some.
@@ -319,6 +344,12 @@
    (name :initarg :name)
    ;; arguments are stored as a single pgqa-operator having :op=",".
    (args :initarg :args)
+
+   ;; Like pgqa-operator. XXX Is it worth to define a common parent class for
+   ;; pgqa-func-call, pgqa-operator and possibly some other classes that might
+   ;; be highlighted in the future?
+   (gui :initarg :gui
+	:initform nil)
    )
   "Function call"
 )
@@ -327,6 +358,8 @@
   (funcall walker (oref node name) context)
   (if (oref node args)
       (pgqa-node-walk (oref node args) walker context))
+  (if (oref node gui)
+    (pgqa-walk-gui node walker context))
   (funcall walker node context))
 
 ;; String constant.
@@ -394,12 +427,7 @@ operator. nil indicates it's a prefix operator.")
   (pgqa-node-walk-list (oref node args) walker context)
 
   (if (oref node gui)
-      ;; gui can be either a single instance of pgqa-gui-node or a list of
-      ;; them.
-      (let ((gui (oref node gui)))
-	(if (listp gui)
-	    (pgqa-node-walk-list gui walker context)
-	  (funcall walker gui context))))
+    (pgqa-walk-gui node walker context))
   (funcall walker node context))
 
 ;; Some nodes are actually plain lists, but it's easier to work with a class

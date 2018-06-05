@@ -270,7 +270,12 @@ of the last processed query respectively.")
 ;; EIEIO classes.
 (defface pgqa-operator-face
   '((t :foreground "red1"))
-  "`pgqq-mode' face used to highlight SQL operators and functions."
+  "`pgqq-mode' face used to highlight SQL operators."
+  :group 'pgqa)
+
+(defface pgqa-func-call-face
+  '((t :foreground "yellow1"))
+  "`pgqq-mode' face used to highlight SQL functions."
   :group 'pgqa)
 
 (defface pgqa-sql-string-insertion-face
