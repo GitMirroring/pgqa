@@ -55,15 +55,15 @@
    )
   "A node representing an operation on one or multiple arguments.")
 
-;; Besides attaching the markers and overlays to nodes, add them to
-;; pgqa-query-markers and pgqa-query-overlays lists, for easy cleanup.
+;; Besides attaching the markers to nodes, add them to pgqa-query-markers, to
+;; make cleanup easier.
 ;;
 ;; context is currently used to indicate that the regions have been
 ;; initialized during a dump, which can't easily avoid leading whitespace. So
 ;; if the value is non-nil, we should skip that whitespace when setting up the
 ;; marker.
 (defun pgqa-setup-node-gui (node context)
-  "Turn region(s) into a markers and add overlay(s) to the node."
+  "Turn region(s) into a markers to the node."
   (let* ((reg-vec (oref node region))
 	 (reg-start (elt reg-vec 0))
 	 (reg-end (elt reg-vec 1))
@@ -90,13 +90,6 @@
     ;; Keep track of markers.
     (push m-start pgqa-query-markers)
     (push m-end pgqa-query-markers)
-
-    ;; Create an overlay and make it point at the node. "GUI node" should not
-    ;; have overlay, see the comment of pgqa-set-node-face.
-    (unless (eq (eieio-object-class node) 'pgqa-gui-node)
-      (setq o (make-overlay m-start m-end))
-      (overlay-put o 'node node)
-      (push o pgqa-query-overlays))
 
     (oset node markers (vector m-start m-end)))
   )

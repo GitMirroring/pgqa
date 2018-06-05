@@ -130,28 +130,19 @@ Can only be set if `pgqa-multiline-query' is set."
   "A list of two markers, pointing at the start and the end of the source text
 of the last processed query respectively.")
 
-;; Markers and overlays let user interact with the query, so we refer to them
-;; as GUI.
+;; Markers let user interact with the query, so we refer to them as GUI.
 (defvar-local pgqa-query-markers nil
   "List of markers located within the current query.")
 
-(defvar-local pgqa-query-overlays nil
-  "List of overlays applied to the current query.")
-
 (defun pgqa-setup-query-gui (query trim)
-  "Add markers and overlays to query nodes.
+  "Add markers and text properties to query nodes.
 
 `trim' tells that leading whitespace should not be included in node regions."
 
   (pgqa-node-walk query 'pgqa-setup-node-gui trim))
 
 (defun pgqa-delete-query-gui ()
-  "Delete overlays and make markers available for garbage collection."
-
-  (when pgqa-query-overlays
-    (dolist (o pgqa-query-overlays)
-      (delete-overlay o))
-    (setq pgqa-query-overlays nil))
+  "Make markers available for garbage collection."
 
   (when pgqa-query-markers
     (dolist (m pgqa-query-markers)
@@ -697,12 +688,11 @@ batch mode"))
       ;; insertion types applied in `pgqa-set-insertion-markers'.
       (setq o (make-overlay m-start m-end (current-buffer) nil t))
 
-      ;; Although text properties may replace the overlays for highlighting in
-      ;; general (for performance purposes), the overlays are indispensable
-      ;; here. The point is that user might want to edit the insertion text
-      ;; before parsing / formatting. That includes adding text at the
-      ;; beginning / end of the insertion. Overlay seems to be the only means
-      ;; to ensure that the added text also has the insertion face.
+      ;; Overlay is indispensable here, as opposed to text properties. The
+      ;; point is that user might want to edit the insertion text before
+      ;; parsing / formatting. That includes adding text at the beginning /
+      ;; end of the insertion. Overlay seems to be the only means to ensure
+      ;; that the added text also has the insertion face.
       (overlay-put o 'font-lock-face 'pgqa-sql-string-insertion-face)
       (oset insertion overlay o))
     )

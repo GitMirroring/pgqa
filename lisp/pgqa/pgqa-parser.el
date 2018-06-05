@@ -1414,8 +1414,7 @@ it's replaced."
 	  (insert (oref state result))))))
 )
 
-;; text-only tells that no markers, overlays, faces, etc. should be added to
-;; the query.
+;; text-only tells that no markers, faces, etc. should be added to the query.
 (defun pgqa-parse-common (&optional text-only)
   "Parsing functionality used for both interactive and batch mode."
   (setq pgqa-parse-error nil)
@@ -1526,14 +1525,14 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
 	 (init-str)
 	 (leading-whitespace nil)
 	 (indent-estimate 0)
-	 ;; Add markers, overlays and faces only to buffers in the pgqa mode
-	 ;; and only if Emacs runs interactively.
+	 ;; Add markers and faces only to buffers in the pgqa mode and only if
+	 ;; Emacs runs interactively.
 	 (text-only (or (null (equal major-mode 'pgqa-mode)) noninteractive))
 	 (query-start))
 
 
-    ;; Markers and overlays can exist if user called pgqa-parse and
-    ;; pgqa-deparse individually.
+    ;; Markers and faces can exist if user called pgqa-parse and pgqa-deparse
+    ;; individually.
     (pgqa-delete-query-gui)
 
     (save-excursion
@@ -1680,8 +1679,8 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
 	;; make sense if the whole output should be an SQL string (string has
 	;; its own face in the PGQA mode).
 	(when (null (or text-only quoted))
-	  ;; Add markers and overlays. (Deletion performed unconditionally
-	  ;; above as we have no information if the existing buffer contents
+	  ;; Add markers and faces. (Deletion performed unconditionally above
+	  ;; as we have no information if the existing buffer contents
 	  ;; contained those objects.)
 	  ;;
 	  ;; The initial whitespace is not to be included in the node
