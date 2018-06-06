@@ -331,8 +331,9 @@
 	    (gh))
 	(when ghs
 	  (setq gh (oref ghs group-having))
-	  (oset node group-by (oref gh group))
-	  (oset node having (oref gh having))
+	  (when gh
+	    (oset node group-by (oref gh group))
+	    (oset node having (oref gh having)))
 	  (oset node order-by (oref ghs sort))
 
 	  ;; The slot is no longer needed.

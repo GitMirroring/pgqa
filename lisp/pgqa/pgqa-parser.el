@@ -1235,7 +1235,12 @@ whichever is available."
 			      :group-having $1
 			      :sort $2
 			      :region (pgqa-union-regions
-				       nil $1 nil $2))))
+				       nil $1 nil $2)))
+
+	      ((sort-clause)
+	       (make-instance 'pgqa-group-having-sort-part
+			      :sort $1
+			      :region (oref $1 region))))
 
 	     (group-having-part
 	      ((group-clause)
