@@ -136,14 +136,9 @@ variable. The tree consists of nodes that represent query parts such
 as tables, joins, expressions, etc.
 
 @noindent
-In addition, the @code{pgqa-parse} function creates an overlay for
-each node and sets @code{node} property of the overlay so it points
-back to the owning node object. Thus user can move point to arbitrary
-position of the query text and find out to which nodes of the query
-tree the position belongs --- see
-@uref{https://www.gnu.org/software/emacs/manual/html_node/elisp/Overlays.html#Overlays,
-Overlays in the Emacs Lisp documentation}. Some of the overlays can
-have text properties set, typically @code{font-lock-face}.
+In addition, the @code{pgqa-parse} function sets highlights some nodes
+of the query by setting their @code{font-lock-face} text property,
+@pxref{Parsing Customization}.
 
 @noindent
 If you only want to parse part of the buffer (the current buffer may
@@ -189,6 +184,16 @@ This section summarizes the subset of customization settings
 @code{pgqa-query-tree-buffer} contains name of the buffer that shows
 tree of the last successfully parsed query in machine-readable
 form. If the value is @code{nil}, the query tree is not displayed.
+
+@noindent
+@code{pgqa-operator-face} contains the face to highlight SQL
+operators. This setting also applies to @ref{Formatting
+Customization, customization of query formatting}.
+
+@noindent
+@code{pgqa-func-call-face} contains the face to highlight SQL
+function calls. This setting also applies to @ref{Formatting
+Customization, customization of query formatting}.
 
 @node    Query Formatting
 @chapter Query Formatting
