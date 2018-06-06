@@ -436,7 +436,7 @@ indented."
 	  (pgqa-deparse-top-keyword state "SET" nil)
 	  (pgqa-dump te state indent-clause context)))
 
-    (if (slot-boundp node 'from-expr)
+    (if (oref node from-expr)
 	(let ((from-expr (oref node from-expr)))
 	  ;; Update may or may not have FROM clause.
 	  (pgqa-dump from-expr state 0 context)))
