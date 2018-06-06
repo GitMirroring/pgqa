@@ -274,7 +274,7 @@ of the last processed query respectively.")
   :group 'pgqa)
 
 (defface pgqa-func-call-face
-  '((t :foreground "yellow1"))
+  '((t :foreground "salmon"))
   "`pgqq-mode' face used to highlight SQL functions."
   :group 'pgqa)
 
