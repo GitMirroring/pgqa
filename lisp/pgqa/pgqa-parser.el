@@ -352,8 +352,7 @@ characters."
 	 (prec (car rest))
 	 (ops (cdr rest)))
     (dolist (op ops)
-      (let ((sym-str)
-	    (rule))
+      (let ((rule))
 	;; Use the same symbols that pgqa-terminal-hash should already
 	;; contain.
 	(setq sym (gethash op op-hash))
