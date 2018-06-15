@@ -35,10 +35,10 @@ test:
 \
 		emacs -batch -L $(EMACSLOADPATH) -l pgqa.el \
 --insert $(INPUT_DIR)/$$TEST_NAME.sql -f pgqa-parse-query-batch > \
-./$(OUTPUT_DIR)/$$TEST_NAME.sql \ || exit; \
+./$(OUTPUT_DIR)/$$TEST_NAME.out \ || exit; \
 \
-		diff -s $(OUTPUT_DIR)/$$TEST_NAME.sql \
-$(CHECK_DIR)/$$TEST_NAME.sql || exit; \
+		diff -s $(OUTPUT_DIR)/$$TEST_NAME.out \
+$(CHECK_DIR)/$$TEST_NAME.out || exit; \
 	done
 
 	for TEST_NAME in $(TESTS_FORMAT); do \
