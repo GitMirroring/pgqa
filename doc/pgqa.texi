@@ -186,6 +186,22 @@ tree of the last successfully parsed query in machine-readable
 form. If the value is @code{nil}, the query tree is not displayed.
 
 @noindent
+@code{pgqa-query-tree-print-region} tells whether the machine-readable
+output of the parser should contain region information for each node,
+i.e. where particular node is located in the source buffer (i.e. the
+buffer that contains the query in the textual form). The default value
+is @code{t}, i.e. the region info is displayed.
+
+@noindent
+Note that the region info might not be accurate if the buffer
+specified by @code{pgqa-query-tree-buffer} was refreshed by
+@code{pgqa-format-query} function, as opposed to @code{pgqa-parse}.
+The point is that @code{pgqa-format-query} displays the query tree
+before the actual formatting starts, and the formatting essentially
+changes node positions. If you're interested in the region info of the
+formatted query, run @code{pgqa-parse} on it.
+
+@noindent
 @code{pgqa-operator-face} contains the face to highlight SQL
 operators. This setting also applies to @ref{Formatting
 Customization, customization of query formatting}.

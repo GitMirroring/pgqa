@@ -649,6 +649,10 @@ batch mode"))
 
   (pgqa-mode)
 
+  ;; The region info is currently not interesting for test. (In fact it would
+  ;; make them more fragile.)
+  (setq pgqa-query-tree-print-region nil)
+
   (let ((state))
     (pgqa-parse)
     (setq state
@@ -1258,6 +1262,9 @@ query tree.
 If nil, then `pgqa-parse' does not converte the tree to text."
 
   :type 'string)
+
+(defcustom pgqa-query-tree-print-region t
+  "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
 
 (defun pgqa-send-region (start end)
   "Send region to PostgreSQL server, connection to which is specified using

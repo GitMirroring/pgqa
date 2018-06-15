@@ -66,13 +66,16 @@ representation.")
   "Turn the query tree node into the initial part of lisp-like expression."
 
   (let ((result)
+	(region "")
 	(indent-str (pgqa-lisp-indent-string indent)))
-    (setq result (symbol-name (eieio-object-class-name node)))
+    (setq node-name (symbol-name (eieio-object-class-name node)))
     ;; The class name w/o the leading "pgqa-" part seems to be an useful node
     ;; name.
-    (setq result (substring result (length "pgqa-") (length result)))
+    (setq node-name (substring node-name (length "pgqa-") (length node-name)))
 
-    (setq result (format "%s(%s\n" indent-str result))))
+    (if pgqa-query-tree-print-region
+	(setq region (format " %s" (oref node region))))
+    (setq result (format "%s(%s%s\n" indent-str node-name region))))
 
 (defun pgqa-node-to-lisp-end (node indent)
   "Turn the query tree node slot into the final part of lisp-like expression."
