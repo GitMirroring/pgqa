@@ -1251,8 +1251,7 @@ whichever is available."
 	      ((AS SYMBOL)
 	       (make-instance 'pgqa-from-list-entry-alias
 			      :name $2
-			      :region (pgqa-union-regions $region1 nil
-							  $region2 nil))
+			      :region (pgqa-get-region $region2 nil))
 	       )
 	      )
 

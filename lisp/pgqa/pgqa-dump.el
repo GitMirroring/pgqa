@@ -739,7 +739,9 @@ indented."
   "Turn alias into a string."
   (if pgqa-print-as
       (pgqa-deparse-string state "AS" indent))
-  (pgqa-deparse-string state (oref node name) indent))
+  (pgqa-dump-start node state)
+  (pgqa-deparse-string state (oref node name) indent)
+  (pgqa-dump-end node state))
 
 (defmethod pgqa-dump ((node pgqa-top-clause) state indent context)
   (pgqa-dump-start node state)
