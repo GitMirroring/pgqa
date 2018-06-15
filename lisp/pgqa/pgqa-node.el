@@ -403,6 +403,18 @@
   ;; The individual args are strings, so only process the alias.
   (funcall walker node context))
 
+(defclass pgqa-data-type (pgqa-expr)
+  (
+   ;; The :args slot (inherited from pgqa-expr) contains contains a list of
+   ;; type name components, each of which should be an instance of
+   ;; pgqa-obj. In most cases it's a single-item list, but can have 2 items at
+   ;; least in one special case ("double precision").
+   )
+  "Data type name.")
+
+(defmethod pgqa-node-walk ((node pgqa-data-type) walker context)
+  (funcall walker node context))
+
 (defclass pgqa-operator (pgqa-expr)
   (
    ;; TODO Rename to 'code ?

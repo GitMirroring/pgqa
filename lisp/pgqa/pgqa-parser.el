@@ -270,9 +270,13 @@ characters."
 (defvar pgqa-max-operator-length 0
   "Maximum length among non-keyword operators")
 
-;; Single-character terminals not contained explicitly in any group above.
-;; These can also be used as a symbol in the grammar definition.
+;; Terminals not contained explicitly in any group above. These can also be
+;; used as a symbol in the grammar definition.
 (defvar pgqa-terminals-non-grouped
+  '(DOUBLE PRECISION))
+
+;; Like above, but only containing a single char.
+(defvar pgqa-char-terminals-non-grouped
   '(?\; ?. ?, ?* ?+ ?- ?\) ?\( ))
 
 ;; Create gramar rule for binary operator.
@@ -477,7 +481,9 @@ whichever is available."
 	(nonterm-expr)
 	(nonterm-expr-restr))
 
-    (setq terminals (append pgqa-keyword-symbols pgqa-terminals-non-grouped
+    (setq terminals (append pgqa-keyword-symbols
+			    pgqa-terminals-non-grouped
+			    pgqa-char-terminals-non-grouped
 			    '(NUMBER STRING SYMBOL)))
 
     ;; Initialize the hash in which tokenizer will look-up the terminal
@@ -504,8 +510,12 @@ whichever is available."
 
 	    (setq i (1+ i)))))
 
-      ;; Add characters not contained in any group.
+      ;; Add symbols not contained in any group.
       (dolist (i pgqa-terminals-non-grouped result)
+	(puthash (symbol-name i) i result))
+
+      ;; Add characters not contained in any group.
+      (dolist (i pgqa-char-terminals-non-grouped result)
 	(puthash (char-to-string i) i result))
       )
 
@@ -611,10 +621,33 @@ whichever is available."
     ;;
     ;; TODO Reconsider division into sublists, e.g. aren't there too many
     ;; sublists?
-    (setq rule-sublist-1
-	  (pgqa-create-operator-rules
-	   pgqa-operator-group-cast rule-sublist-1 pgqa-terminal-hash
-	   'pgqa-create-binop-expr-rule 'expr-restr))
+
+    ;; The cast operator needs to be handled separately because its right
+    ;; operand is not a generic expression.
+    (let* ((group pgqa-operator-group-cast)
+	   (gsym (car group))
+	   (rest (cdr group))
+	   (prec (car rest))
+	   (ops (cdr rest))
+	   ;; The pgqa-operator-group-cast group contains a single operator.
+	   (op (car ops)))
+      (push
+	    (list
+	     (list
+	      'expr-restr (gethash
+			   (nth 2 pgqa-operator-group-cast)
+			   pgqa-terminal-hash) 'data-type)
+	     (list 'make-instance
+		   'pgqa-operator
+		   :op op :args '(list $1 $3)
+		   :prec prec
+		   :region '(pgqa-union-regions $region1 $1
+						$region3 $3)
+		   :gui '(pgqa-gui-node
+			  :region (car $region2)
+			  :parent-kind 'operator)))
+	    rule-sublist-1)
+      )
 
     (setq rule-sublist-1
 	  (pgqa-create-operator-rules
@@ -1339,6 +1372,30 @@ whichever is available."
 	   (list nonterm-expr-restr)
 
 	   '(
+	     (data-type
+	      ((sql-object)
+	       (make-instance 'pgqa-data-type
+			      :args (list $1)
+			      :region (pgqa-get-region $region1 $1)))
+
+	      ;; This special case needs should not be treated using
+	      ;; (sql-object sql-object) pattern because that would catch
+	      ;; constructs like "sql-object::sql-object sql-object" where
+	      ;; only the 2nd sql-object is actually the data type and the 3rd
+	      ;; sql-object is an alias.
+	      ((DOUBLE PRECISION)
+	       (make-instance 'pgqa-data-type
+			      :args (list
+				     (make-instance 'pgqa-obj :args (list $1)
+						    :region (pgqa-get-region
+							     $region1 $1))
+				     (make-instance 'pgqa-obj :args (list $2)
+						    :region (pgqa-get-region
+							     $region2 $2)))
+			      :region (pgqa-union-regions $region1 $1
+							  $region2 $2)))
+	      )
+
 	     (sql-object
 	      ((SYMBOL)
 	       (make-instance 'pgqa-obj :args (list $1)

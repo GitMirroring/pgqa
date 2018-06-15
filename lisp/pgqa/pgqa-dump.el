@@ -837,6 +837,14 @@ indented."
     (pgqa-deparse-string state str indent))
   (pgqa-dump-end node state))
 
+(defmethod pgqa-dump ((node pgqa-data-type) state indent context)
+  "Turn data type into a string."
+
+  (pgqa-dump-start node state)
+  (dolist (i (oref node args))
+    (pgqa-dump i state indent context))
+  (pgqa-dump-end node state))
+
 ;; TODO Some other constructs need parentheses, e.g. query in a
 ;; sublink. Should they be given certain precedence just because of this?
 (defun pgqa-child-op-needs-parens (node arg)

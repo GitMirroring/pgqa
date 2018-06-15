@@ -255,6 +255,11 @@ representation.")
 				  (pgqa-lisp-indent-string indent)
 				  (mapconcat 'format (oref node args) "."))))
 
+(defmethod pgqa-dump-raw ((node pgqa-data-type) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+
+  (pgqa-list-slot-to-lisp node state args (1+ indent)))
+
 (defmethod pgqa-dump-raw ((node pgqa-operator) state indent)
   (pgqa-dump-raw-node node-start node state indent)
 

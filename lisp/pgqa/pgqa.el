@@ -196,7 +196,7 @@ of the last processed query respectively.")
     ;; punctuation.
     ;;
     ;; TODO Modify the entries for characters that do not belong to
-    ;; pgqa-terminals-non-grouped, e.g. colon - it should be punctuation
+    ;; pgqa-char-terminals-non-grouped, e.g. colon - it should be punctuation
     ;; because it's contained in double-colon (i.e. cast operator), but is not
     ;; legal alone. Find out if other operators like this exist. However, if
     ;; it's hard for lexer to accept such "multi-character punctuations",
@@ -209,7 +209,7 @@ of the last processed query respectively.")
 	(dolist (op ops)
 	  (if (= (string-width op) 1)
 	      (push (string-to-char op) op-chars)))))
-    (setq op-chars (append op-chars pgqa-terminals-non-grouped))
+    (setq op-chars (append op-chars pgqa-char-terminals-non-grouped))
 
     ;; Now adjust the syntax table accordingly.
     (dolist (i op-chars)
