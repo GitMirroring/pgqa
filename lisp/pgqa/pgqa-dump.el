@@ -1122,8 +1122,15 @@ indented."
   (when (slot-boundp node 'alias)
     (if pgqa-print-as
 	(pgqa-deparse-string state "AS" indent))
-      (pgqa-deparse-string state (oref node alias) indent))
+      (pgqa-dump (oref node alias) state indent context))
 
+  (pgqa-dump-end node state))
+
+(defmethod pgqa-dump ((node pgqa-target-entry-alias) state indent context)
+  "Turn target list entry alias into a string."
+
+  (pgqa-dump-start node state)
+  (pgqa-deparse-string state (oref node name) indent)
   (pgqa-dump-end node state))
 
 (provide 'pgqa-dump)

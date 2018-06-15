@@ -471,6 +471,13 @@ operator. nil indicates it's a prefix operator.")
   (pgqa-node-walk (oref node expr) walker context)
   (funcall walker node context))
 
+(defclass pgqa-target-entry-alias (pgqa-node)
+  (
+   (name :initarg :name)
+   )
+  "Target list entry alias."
+  )
+
 (defclass pgqa-query-string-insertion ()
   (
    ;; The inserted string is used as a key. XXX There can be multiple

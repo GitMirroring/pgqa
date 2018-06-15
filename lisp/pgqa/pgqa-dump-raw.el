@@ -285,8 +285,13 @@ representation.")
 
   (pgqa-node-slot-to-lisp node state expr (1+ indent))
   (if (slot-boundp node 'alias)
-      (pgqa-simple-slot-to-lisp node state alias (1+ indent)))
+      (pgqa-node-slot-to-lisp node state alias (1+ indent)))
 
+  (pgqa-dump-raw-node node-end node state indent))
+
+(defmethod pgqa-dump-raw ((node pgqa-target-entry-alias) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+  (pgqa-simple-slot-to-lisp node state name (1+ indent))
   (pgqa-dump-raw-node node-end node state indent))
 
 (provide 'pgqa-dump-raw)

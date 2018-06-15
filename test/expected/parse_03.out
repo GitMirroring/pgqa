@@ -18,7 +18,10 @@
                           )
                     )
                 )
-            :alias i
+            :alias
+              (target-entry-alias
+                :name i
+                )
             )
           )
       )

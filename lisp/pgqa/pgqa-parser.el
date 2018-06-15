@@ -1048,7 +1048,11 @@ whichever is available."
 	      ;; TODO Use pgqa-alias and adjust both pgqa-dump and
 	      ;; pgqa-node-walk.
 	      ((expr SYMBOL)
-	       (make-instance 'pgqa-target-entry :expr $1 :alias $2
+	       (make-instance 'pgqa-target-entry :expr $1
+			      :alias (make-instance
+				      'pgqa-target-entry-alias
+				      :name $2
+				      :region (pgqa-get-region $region2 $2))
 			      :region (pgqa-union-regions $region1 $1
 							  $region2 $2))
 	       )
@@ -1056,7 +1060,11 @@ whichever is available."
 	      ;; TODO Use pgqa-alias and adjust both pgqa-dump and
 	      ;; pgqa-node-walk.
 	      ((expr AS SYMBOL)
-	       (make-instance 'pgqa-target-entry :expr $1 :alias $3
+	       (make-instance 'pgqa-target-entry :expr $1
+			      :alias (make-instance
+				      'pgqa-target-entry-alias
+				      :name $3
+				      :region (pgqa-get-region $region3 $3))
 			      :region (pgqa-union-regions $region1 $1
 							  $region3 $3))
 	       )
