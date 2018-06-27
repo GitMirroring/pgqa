@@ -1126,7 +1126,7 @@ indented."
 
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-target-entry-alias) state indent context)
+(defmethod pgqa-dump ((node pgqa-alias) state indent context)
   "Turn target list entry alias into a string."
 
   (pgqa-dump-start node state)

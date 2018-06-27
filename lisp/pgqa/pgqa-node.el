@@ -471,11 +471,11 @@ operator. nil indicates it's a prefix operator.")
   (pgqa-node-walk (oref node expr) walker context)
   (funcall walker node context))
 
-(defclass pgqa-target-entry-alias (pgqa-node)
+(defclass pgqa-alias (pgqa-node)
   (
    (name :initarg :name)
    )
-  "Target list entry alias."
+  "Generic alias."
   )
 
 (defclass pgqa-query-string-insertion ()

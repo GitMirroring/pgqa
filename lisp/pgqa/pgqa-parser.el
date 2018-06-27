@@ -1045,24 +1045,20 @@ whichever is available."
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
-	      ;; TODO Use pgqa-alias and adjust both pgqa-dump and
-	      ;; pgqa-node-walk.
 	      ((expr SYMBOL)
 	       (make-instance 'pgqa-target-entry :expr $1
 			      :alias (make-instance
-				      'pgqa-target-entry-alias
+				      'pgqa-alias
 				      :name $2
 				      :region (pgqa-get-region $region2 $2))
 			      :region (pgqa-union-regions $region1 $1
 							  $region2 $2))
 	       )
 
-	      ;; TODO Use pgqa-alias and adjust both pgqa-dump and
-	      ;; pgqa-node-walk.
 	      ((expr AS SYMBOL)
 	       (make-instance 'pgqa-target-entry :expr $1
 			      :alias (make-instance
-				      'pgqa-target-entry-alias
+				      'pgqa-alias
 				      :name $3
 				      :region (pgqa-get-region $region3 $3))
 			      :region (pgqa-union-regions $region1 $1
