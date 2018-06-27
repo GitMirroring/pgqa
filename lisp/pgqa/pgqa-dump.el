@@ -740,7 +740,7 @@ indented."
   (if pgqa-print-as
       (pgqa-deparse-string state "AS" indent))
   (pgqa-dump-start node state)
-  (pgqa-deparse-string state (oref node name) indent)
+  (pgqa-dump (oref node name) state indent context)
   (pgqa-dump-end node state))
 
 (defmethod pgqa-dump ((node pgqa-top-clause) state indent context)

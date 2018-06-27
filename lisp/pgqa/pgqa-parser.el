@@ -1045,24 +1045,11 @@ whichever is available."
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
-	      ((expr SYMBOL)
+	      ((expr alias-common)
 	       (make-instance 'pgqa-target-entry :expr $1
-			      :alias (make-instance
-				      'pgqa-alias
-				      :name $2
-				      :region (pgqa-get-region $region2 $2))
+			      :alias $2
 			      :region (pgqa-union-regions $region1 $1
 							  $region2 $2))
-	       )
-
-	      ((expr AS SYMBOL)
-	       (make-instance 'pgqa-target-entry :expr $1
-			      :alias (make-instance
-				      'pgqa-alias
-				      :name $3
-				      :region (pgqa-get-region $region3 $3))
-			      :region (pgqa-union-regions $region1 $1
-							  $region3 $3))
 	       )
 	      )
 
@@ -1244,16 +1231,25 @@ whichever is available."
 	       )
 	      )
 
-	     ;; Alias of a function in the FROM list or that of a subquery.
 	     (from-list-entry-alias
-	      ((SYMBOL)
+	      ((alias-common)
 	       (make-instance 'pgqa-from-list-entry-alias
+			      :name $1
+			      :region (pgqa-get-region $region1 $1))
+	       )
+	      )
+
+	     ;; Alias of a target entry, or the common part of an alias of a
+	     ;; FROM list entry.
+	     (alias-common
+	      ((SYMBOL)
+	       (make-instance 'pgqa-alias
 			      :name $1
 			      :region (pgqa-get-region $region1 nil))
 	       )
 
 	      ((AS SYMBOL)
-	       (make-instance 'pgqa-from-list-entry-alias
+	       (make-instance 'pgqa-alias
 			      :name $2
 			      :region (pgqa-get-region $region2 nil))
 	       )

@@ -258,9 +258,17 @@
       (pgqa-node-walk (car args) walker context))
     (funcall walker node context)))
 
+(defclass pgqa-alias (pgqa-node)
+  (
+   (name :initarg :name)
+   )
+  "Generic alias."
+  )
+
 ;; TODO Store argument list to :args if the alias has some.
 (defclass pgqa-from-list-entry-alias (pgqa-expr)
   (
+   ;; Instance of `pgqa-alias'.
    (name :initarg :name)
    )
   "From list entry alias."
@@ -470,13 +478,6 @@ operator. nil indicates it's a prefix operator.")
 (defmethod pgqa-node-walk ((node pgqa-target-entry) walker context)
   (pgqa-node-walk (oref node expr) walker context)
   (funcall walker node context))
-
-(defclass pgqa-alias (pgqa-node)
-  (
-   (name :initarg :name)
-   )
-  "Generic alias."
-  )
 
 (defclass pgqa-query-string-insertion ()
   (

@@ -210,7 +210,7 @@ representation.")
 (defmethod pgqa-dump-raw ((node pgqa-from-list-entry-alias) state indent)
   (pgqa-dump-raw-node node-start node state indent)
 
-  (pgqa-simple-slot-to-lisp node state name (1+ indent))
+  (pgqa-node-slot-to-lisp node state name (1+ indent))
 
   (pgqa-dump-raw-node node-end node state indent))
 
