@@ -1356,8 +1356,7 @@ whichever is available."
 
 	      ((expr-list ?, expr)
 	       (let* ((orig $1)
-		      (args (oref orig args))
-		      (arg-first (car args)))
+		      (args (oref orig args)))
 		 (oset $1 args (append args (list $3)))
 		 (oset $1 region
 		       (pgqa-union-regions $region1 $1 $region3 $3))
