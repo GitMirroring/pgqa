@@ -1122,7 +1122,7 @@ indented."
   (when (slot-boundp node 'alias)
     (if pgqa-print-as
 	(pgqa-deparse-string state "AS" indent))
-      (pgqa-dump (oref node alias) state indent context))
+    (pgqa-dump (oref node alias) state indent context))
 
   (pgqa-dump-end node state))
 
