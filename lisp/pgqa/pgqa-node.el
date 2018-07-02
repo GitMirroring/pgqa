@@ -413,10 +413,10 @@
 
 (defclass pgqa-data-type (pgqa-expr)
   (
-   ;; The :args slot (inherited from pgqa-expr) contains contains a list of
-   ;; type name components, each of which should be an instance of
-   ;; pgqa-obj. In most cases it's a single-item list, but can have 2 items at
-   ;; least in one special case ("double precision").
+   ;; The :args slot (inherited from pgqa-expr) contains a list of type name
+   ;; components, each of which should be an instance of pgqa-obj. In most
+   ;; cases it's a single-item list, but can have 2 items at least in one
+   ;; special case ("double precision").
    )
   "Data type name.")
 
