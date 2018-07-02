@@ -211,6 +211,8 @@ representation.")
   (pgqa-dump-raw-node node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state name (1+ indent))
+  (if (slot-boundp node 'cols)
+      (pgqa-node-slot-to-lisp node state cols (1+ indent)))
 
   (pgqa-dump-raw-node node-end node state indent))
 
@@ -292,6 +294,13 @@ representation.")
 (defmethod pgqa-dump-raw ((node pgqa-alias) state indent)
   (pgqa-dump-raw-node node-start node state indent)
   (pgqa-simple-slot-to-lisp node state name (1+ indent))
+  (pgqa-dump-raw-node node-end node state indent))
+
+(defmethod pgqa-dump-raw ((node pgqa-alias-arg) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+  (pgqa-simple-slot-to-lisp node state var (1+ indent))
+  (if (slot-boundp node 'datatype)
+      (pgqa-node-slot-to-lisp node state datatype (1+ indent)))
   (pgqa-dump-raw-node node-end node state indent))
 
 (provide 'pgqa-dump-raw)

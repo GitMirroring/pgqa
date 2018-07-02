@@ -741,6 +741,15 @@ indented."
       (pgqa-deparse-string state "AS" indent))
   (pgqa-dump-start node state)
   (pgqa-dump (oref node name) state indent context)
+  ;; Print out argument list if there is some.
+  (when (slot-boundp node 'cols)
+    ;; No space in front of the left parenthesis.
+    (oset state next-space 0)
+    (pgqa-deparse-string state "(" indent)
+    (pgqa-dump (oref node cols) state indent context)
+    ;; No space in front of the right parenthesis.
+    (oset state next-space 0)
+    (pgqa-deparse-string state ")" indent))
   (pgqa-dump-end node state))
 
 (defmethod pgqa-dump ((node pgqa-top-clause) state indent context)
@@ -1131,6 +1140,15 @@ indented."
 
   (pgqa-dump-start node state)
   (pgqa-deparse-string state (oref node name) indent)
+  (pgqa-dump-end node state))
+
+(defmethod pgqa-dump ((node pgqa-alias-arg) state indent context)
+  "Turn an argument of a target list entry alias into a string."
+
+  (pgqa-dump-start node state)
+  (pgqa-deparse-string state (oref node var) indent)
+  (if (slot-boundp node 'datatype)
+      (pgqa-dump (oref node datatype) state indent context))
   (pgqa-dump-end node state))
 
 (provide 'pgqa-dump)

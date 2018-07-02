@@ -1,11 +1,11 @@
 SELECT * FROM (SELECT * FROM b WHERE i =
-10) AS s JOIN (SELECT * FROM c WHERE j =
-1) AS s2 ON i = j
+10) AS s(x, y) JOIN (SELECT * FROM c
+WHERE j = 1) AS s2 ON i = j
 
 SELECT  *
 FROM    (SELECT *
         FROM    b
-        WHERE   i = 10) AS s JOIN
+        WHERE   i = 10) AS s(x, y) JOIN
         (SELECT *
         FROM    c
         WHERE   j = 1) AS s2 ON i = j
@@ -13,7 +13,7 @@ FROM    (SELECT *
 SELECT  *
 FROM    (SELECT *
         FROM    b
-        WHERE   i = 10) AS s
+        WHERE   i = 10) AS s(x, y)
         JOIN
         (SELECT *
         FROM    c
@@ -22,7 +22,7 @@ FROM    (SELECT *
 SELECT  *
 FROM    (SELECT *
         FROM    b
-        WHERE   i = 10) AS s
+        WHERE   i = 10) AS s(x, y)
         JOIN
         (SELECT *
         FROM    c
@@ -34,7 +34,7 @@ FROM    (SELECT *
         WHERE
                         i
                 =
-                        10) AS s
+                        10) AS s(x, y)
         JOIN
         (SELECT *
         FROM    c
@@ -54,7 +54,7 @@ FROM
         FROM
                 b
         WHERE
-                i = 10) AS s
+                i = 10) AS s(x, y)
         JOIN
         (SELECT
                 *
@@ -73,7 +73,7 @@ FROM
         WHERE
                         i
                 =
-                        10) AS s
+                        10) AS s(x, y)
         JOIN
         (SELECT
                 *
@@ -97,7 +97,7 @@ FROM
     WHERE
             i
         =
-            10) AS s
+            10) AS s(x, y)
     JOIN
     (SELECT
         *
@@ -116,7 +116,7 @@ FROM    (SELECT *
         FROM    b
         WHERE   i =
                 10)
-        AS s
+        AS s(x, y)
         JOIN
         (SELECT *
         FROM    c
@@ -133,7 +133,7 @@ FROM
         FROM
                 b
         WHERE
-                i = 10) AS s
+                i = 10) AS s(x, y)
         JOIN
         (SELECT
                 *
@@ -152,7 +152,7 @@ FROM
         WHERE
                         i
                 =
-                        10) AS s
+                        10) AS s(x, y)
         JOIN
         (SELECT
                 *
@@ -166,13 +166,13 @@ FROM
                 =
                         j
 
-                SELECT * FROM (SELECT * FROM b WHERE i = 10) AS s JOIN (SELECT
+                SELECT * FROM (SELECT * FROM b WHERE i = 10) AS s(x, y) JOIN (SELECT
                 * FROM c WHERE j = 1) AS s2 ON i = j
 
                 SELECT  *
                 FROM    (SELECT *
                         FROM    b
-                        WHERE   i = 10) AS s JOIN
+                        WHERE   i = 10) AS s(x, y) JOIN
                         (SELECT *
                         FROM    c
                         WHERE   j = 1) AS s2 ON i = j
@@ -187,7 +187,7 @@ FROM
                         WHERE
                                         i
                                 =
-                                        10) AS s
+                                        10) AS s(x, y)
                         JOIN
                         (SELECT
                                 *

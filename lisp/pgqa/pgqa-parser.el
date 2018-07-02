@@ -1237,6 +1237,14 @@ whichever is available."
 			      :name $1
 			      :region (pgqa-get-region $region1 $1))
 	       )
+
+	      ((alias-common ?\( alias-args ?\))
+	       (make-instance 'pgqa-from-list-entry-alias
+			      :name $1
+			      :cols $3
+			      :region (pgqa-union-regions nil $1
+							  $region4 nil))
+	       )
 	      )
 
 	     ;; Alias of a target entry, or the common part of an alias of a
@@ -1252,6 +1260,44 @@ whichever is available."
 	       (make-instance 'pgqa-alias
 			      :name $2
 			      :region (pgqa-get-region $region2 nil))
+	       )
+	      )
+
+	     ;; TODO During analysis check that 1. only function can have the
+	     ;; data type specified, 2. for functions check whether PG allows
+	     ;; only some columns to have the data type specified. If it does
+	     ;; not, check that args of this alias follow the PG restrictions.
+	     (alias-args
+	      ((alias-arg)
+	       (make-instance 'pgqa-node-list
+			      :args (list $1)
+			      :prec pgqa-precedence-comma
+			      :region (pgqa-get-region nil $1))
+	       )
+
+	      ((alias-args ?, alias-arg)
+	       (let* ((orig $1)
+		      (args (oref orig args)))
+		 (oset $1 args (append args (list $3)))
+		 (oset $1 region
+		       (pgqa-union-regions nil $1 nil $3))
+		 $1)
+	       )
+	      )
+
+	     (alias-arg
+	      ((SYMBOL)
+	       (make-instance 'pgqa-alias-arg
+			      :var $1
+			      :region (pgqa-get-region $region1 nil))
+	       )
+
+	      ((SYMBOL data-type)
+	       (make-instance 'pgqa-alias-arg
+			      :var $1
+			      :datatype $2
+			      :region (pgqa-union-regions $region1 nil
+							  nil $2))
 	       )
 	      )
 

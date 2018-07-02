@@ -265,11 +265,24 @@
   "Generic alias."
   )
 
-;; TODO Store argument list to :args if the alias has some.
-(defclass pgqa-from-list-entry-alias (pgqa-expr)
+(defclass pgqa-alias-arg (pgqa-node)
+  (
+   (var :initarg :var)
+
+   ;; An instance of `pgqa-data-type'.
+   (datatype :initarg :datatype)
+   )
+  "Alias output column."
+  )
+
+(defclass pgqa-from-list-entry-alias (pgqa-node)
   (
    ;; Instance of `pgqa-alias'.
    (name :initarg :name)
+
+   ;; If :cols bound, it's an instance of `pgqa-node-list' of `pgqa-alias-arg'
+   ;; items.
+   (cols :initarg :cols)
    )
   "From list entry alias."
   )
