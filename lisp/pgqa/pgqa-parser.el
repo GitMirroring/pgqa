@@ -743,7 +743,7 @@ whichever is available."
 	   pgqa-operator-group-cmp rule-sublist-3 pgqa-terminal-hash
 	   'pgqa-create-binop-expr-rule 'expr-restr))
 
-    ;; Start a new sub-list so that we can't exclude the following rules from
+    ;; Start a new sub-list so that we can exclude the following rules from
     ;; expr-restr.
     (setq rule-sublist-4
           (pgqa-create-operator-rules
@@ -875,6 +875,9 @@ whichever is available."
 	  (cons 'expr-restr expr-restr-rules))
 
     ;; The rules not present in expr-restr-rules.
+    ;;
+    ;; (The expr-restr rule does not include logical operators because these
+    ;; make no sense as arguments of "BETWEEN ... AND ...".)
     (setq expr-rules
 	  (seq-concatenate
 	   'list
@@ -884,8 +887,8 @@ whichever is available."
 	   )
 	  )
 
-    ;; Generic expression includes everything that matches expr-restr as
-    ;; well as logical operators and "BETWEEN ... AND ...". Thus the logical
+    ;; Generic expression includes everything that matches expr-restr as well
+    ;; as logical operators and "BETWEEN ... AND ...". Thus the logical
     ;; operators can accept any expressions, not only expr-restr.
     (setq nonterm-expr (append '(expr ((expr-restr))) expr-rules))
 
@@ -1422,11 +1425,11 @@ whichever is available."
 			      :args (list $1)
 			      :region (pgqa-get-region $region1 $1)))
 
-	      ;; This special case needs should not be treated using
-	      ;; (sql-object sql-object) pattern because that would catch
-	      ;; constructs like "sql-object::sql-object sql-object" where
-	      ;; only the 2nd sql-object is actually the data type and the 3rd
-	      ;; sql-object is an alias.
+	      ;; This special case should not be treated using (sql-object
+	      ;; sql-object) pattern because that would catch constructs like
+	      ;; "sql-object::sql-object sql-object" where only the 2nd
+	      ;; sql-object is actually the data type and the 3rd sql-object
+	      ;; is an alias.
 	      ((DOUBLE PRECISION)
 	       (make-instance 'pgqa-data-type
 			      :args (list
