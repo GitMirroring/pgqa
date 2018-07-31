@@ -213,9 +213,9 @@ characters."
 (defvar pgqa-operator-group-like
   '(OPGROUP-LIKE pgqa-precedence-like "LIKE"))
 
-;; Put BETWEEN into a separate group, for the sake of rule creation.
-(defvar pgqa-operator-group-between
-  '(OPGROUP-BETWEEN pgqa-precedence-like "BETWEEN"))
+;; Put BETWEEN and IN into a separate group, for the sake of rule creation.
+(defvar pgqa-operator-group-like-special
+  '(OPGROUP-BETWEEN pgqa-precedence-like "BETWEEN" "IN"))
 
 (defvar pgqa-operator-group-cmp
   '(OPGROUP-CMP pgqa-precedence-cmp ">" "<" "=" "<=" ">=" "<>"))
@@ -235,7 +235,7 @@ characters."
 (defvar pgqa-operator-groups
   (list pgqa-operator-group-cast
 	pgqa-operator-group-times pgqa-operators-catalog
-	pgqa-operator-group-like pgqa-operator-group-between
+	pgqa-operator-group-like pgqa-operator-group-like-special
 	pgqa-operator-group-cmp
 	pgqa-operator-group-test pgqa-operator-group-not
 	pgqa-operator-group-and pgqa-operator-group-or))
@@ -551,12 +551,12 @@ whichever is available."
 		    pgqa-operator-group-cmp pgqa-terminal-hash))
 
 	   (append '(nonassoc PREC-BETWEEN)
-		   ;; LIKE, BETWEEN, etc.
+		   ;; LIKE, BETWEEN, IN, etc.
 		   (pgqa-operator-group-symbols
-		    pgqa-operator-group-like pgqa-terminal-hash)
+		    pgqa-operator-group-like  pgqa-terminal-hash)
 
 		   (pgqa-operator-group-symbols
-		    pgqa-operator-group-between pgqa-terminal-hash))
+		    pgqa-operator-group-like-special pgqa-terminal-hash))
 
 	   ;; pg_operator catalog entries.
 	   ;;
@@ -715,6 +715,8 @@ whichever is available."
 		  (gethash "AND" pgqa-terminal-hash)
 		  'expr)
 
+	    ;; XXX Is this necessary? (See also the occurrence in
+	    ;; nonterm-assoc.)
 	    [PREC-BETWEEN]
 
 	    ;; Action
@@ -736,6 +738,27 @@ whichever is available."
 	    )
 	   )
 	  )
+
+    (push
+     (list
+      ;; Pattern.
+      (list 'expr-restr
+	    (gethash "IN" pgqa-terminal-hash)
+	    ?\( 'query ?\))
+
+      ;; Action
+      (list 'make-instance
+	    pgqa-operator
+	    :op "IN" :args '(list $1 $4)
+	    :prec pgqa-precedence-like
+	    :region '(pgqa-union-regions $region1 $1
+					 $region4 $4)
+
+	    :gui '(pgqa-gui-node :region (car $region2)
+				 :parent-kind 'operator)
+	    )
+      )
+     rule-sublist-2)
 
     (setq rule-sublist-3
 	  (pgqa-create-operator-rules

@@ -98,7 +98,10 @@
       )
 
     (if (null omit)
-	(pgqa-dump node state indent context)))
+	(if (eq (eieio-object-class node) 'pgqa-query)
+	    (pgqa-dump-subquery node state indent)
+	  (pgqa-dump node state indent context)))
+    )
   )
 
 ;; Metadata to control deparsing of an SQL query and the contained
@@ -545,7 +548,7 @@ indented."
 		  (pgqa-deparse-string state "(" indent))
 
 	      (if fe-query
-		  (pgqa-dump-from-list-query (car (oref item args))
+		  (pgqa-dump-subquery (car (oref item args))
 					     state indent-clause)
 		(pgqa-dump-maybe-insertion item state indent-clause context))
 
@@ -637,7 +640,7 @@ indented."
 	(setq fe-query (pgqa-get-from-list-suquery arg))
 
 	(if fe-query
-	    (pgqa-dump-from-list-query fe-query state indent)
+	    (pgqa-dump-subquery fe-query state indent)
 	  (pgqa-dump arg state indent context))
 
 	(if parens
@@ -687,7 +690,7 @@ indented."
 	    (setq fe-query (pgqa-get-from-list-suquery arg))
 
 	    (if fe-query
-		(pgqa-dump-from-list-query fe-query state indent)
+		(pgqa-dump-subquery fe-query state indent)
 	      (pgqa-dump arg state indent context))
 
 	    (if parens
@@ -695,7 +698,7 @@ indented."
 		  (oset state next-space 0)
 		  (pgqa-deparse-string state ")" indent)))
 
-	    ;; pgqa-dump-from-list-query couldn't print the alias because thus
+	    ;; pgqa-dump-subquery couldn't print the alias because thus
 	    ;; it'd appear inside the parentheses.
 	    (if (slot-boundp arg 'alias)
 		(pgqa-dump (oref arg alias) state indent context)))
@@ -707,11 +710,11 @@ indented."
     )
   (pgqa-dump-end node state))
 
-;; Query in the FROM list is not a typical from-list-entry.
+;; Dump query in the FROM list or in an expression.
 ;;
 ;; TODO Consider custom variable that controls whether parentheses are on the
 ;; same lines the query starts and ends respectively.
-(defun pgqa-dump-from-list-query (query state indent)
+(defun pgqa-dump-subquery (query state indent)
   (let ((state-loc state))
     (if pgqa-multiline-query
 	;; Use a separate state to print out query.
@@ -860,7 +863,7 @@ indented."
 ;; sublink. Should they be given certain precedence just because of this?
 (defun pgqa-child-op-needs-parens (node arg)
   "Find out if argument of an operator node should be parenthesized."
-  (if (eq (eieio-object-class node) 'pgqa-query)
+  (if (eq (eieio-object-class arg) 'pgqa-query)
       ;; Query as an argument should always be parenthesized.
       t
     (let ((prec (oref node prec))
@@ -940,6 +943,7 @@ indented."
 	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
 	     ;; FROM list entry?
 	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
+	     (arg-is-query (eq (eieio-object-class arg) 'pgqa-query))
 	     (arg-multiline)
 	     (indent-arg indent)
 	     (gui (oref node gui)))
@@ -1041,9 +1045,18 @@ indented."
 	(when parens
 	  (if multiline
 	      ;; "(" should appear on a new line, indented as the argument
-	      ;; would be if there were no parentheses. (The argument
-	      ;; itself will eventually be given extra indentation.)
-	      (pgqa-indent-operator-first-argument state indent i))
+	      ;; would be if there were no parentheses. (The argument itself
+	      ;; will eventually be given extra indentation.)
+	      (pgqa-indent-operator-first-argument state indent i)
+
+	    ;; Query in the (e.g. IN) expression should also start at a
+	    ;; separate line, regardless `multiline'. (Indentation of the
+	    ;; query will eventually be ensured by `pgqa-dump-subquery'.)
+	    (when arg-is-query
+	      (pgqa-deparse-newline state indent)
+	      ;; No space in front of the left parenthesis, besides the
+	      ;; indentation.
+	      (oset state next-space 0)))
 
 	  (pgqa-deparse-string state "(" indent)
 	  ;; No space, whatever follows "(".
@@ -1065,6 +1078,7 @@ indented."
 	    (if parens
 		(setq indent-extra (1+ indent-extra))))
 	  (setq indent-arg (+ indent indent-extra))
+
 	  ;; Operator can be contained in an SQL string insertion.
 	  (pgqa-dump-maybe-insertion arg state indent-arg context))
 
