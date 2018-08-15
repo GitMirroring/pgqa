@@ -265,7 +265,7 @@ indented."
     (if (oref state buffer-pos)
 	(oset state buffer-pos (+ (oref state buffer-pos) str-width))))
 
-  ;; clear line-empty if there string contains non-whitespace character.
+  ;; clear line-empty if the string contains non-whitespace character.
   (if (string-match "\\S-" str)
       (oset state line-empty nil)))
 
