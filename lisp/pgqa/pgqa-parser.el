@@ -752,7 +752,7 @@ whichever is available."
 	    :op "IN" :args '(list $1 $4)
 	    :prec pgqa-precedence-like
 	    :region '(pgqa-union-regions $region1 $1
-					 $region4 $4)
+					 $region5 $5)
 
 	    :gui '(pgqa-gui-node :region (car $region2)
 				 :parent-kind 'operator)
