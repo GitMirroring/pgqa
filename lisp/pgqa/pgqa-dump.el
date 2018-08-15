@@ -1101,7 +1101,8 @@ indented."
 	(when parens
 	  ;; The closing parenthesis should be on a separate line, like the
 	  ;; opening one.
-	  (if (and multiline
+	  (when
+	      (and multiline
 		   ;; Row expression is not considered a multi-line operator,
 		   ;; so it looks better if the ")" is stuck to it.
 		   ;;
@@ -1113,7 +1114,7 @@ indented."
 		   ;; closing parenthesis attached tightly to it, just like it
 		   ;; works for subquery in the FROM list.
 		   (null arg-is-query))
-	      (pgqa-deparse-newline state (1+ indent)))
+	    (pgqa-deparse-newline state (1+ indent)))
 	  ;; Never space in front of ")".
 	  (oset state next-space 0)
 	  (pgqa-deparse-string state ")" indent))
