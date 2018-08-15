@@ -943,7 +943,6 @@ indented."
 	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
 	     ;; FROM list entry?
 	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
-	     (arg-is-query (eq (eieio-object-class arg) 'pgqa-query))
 	     (arg-multiline)
 	     (indent-arg indent)
 	     (gui (oref node gui)))
@@ -1000,64 +999,58 @@ indented."
 	;; Ensure correct initial position for the argument output in case the
 	;; operator spans multiple lines.
 	(if multiline
-	    ;; If the arg is also an operator, it'll take care of the newline
-	    ;; (and correct indentation) itself. Otherwise we need to break
-	    ;; the line and indent explicitly.
-	    ;;
-	    ;; An exception is if the current operator (i.e. not the argument)
-	    ;; is unary prefix - it looks better if both operator and argument
-	    ;; end up on the same line. Again, if the argument of the unary
-	    ;; operator is operator itself (which includes parentheses), it'll
-	    ;; take care of the line breaks automatically.
-	    (if (and
-		 (null arg-is-operator)
-		 (or (> (length args) 1) (oref node postfix)))
+	    (if (or
+		 ;; "(" should appear on a new line, indented as the argument
+		 ;; would be if there were no parentheses. (The argument itself
+		 ;; will eventually be given extra indentation.)
+		 parens
+
+		 (and
+		  ;; If the arg is also an operator, it'll take care of the
+		  ;; initial line preparation itself.
+		  (null arg-is-operator)
+
+		  ;; If the current operator (i.e. not the argument) is unary
+		  ;; prefix (not enclosed in parentheses) - it looks better if
+		  ;; both operator and argument end up on the same
+		  ;; line. Again, if the argument of the unary operator is
+		  ;; operator itself (which includes parentheses), it'll take
+		  ;; care of the preparation itself.
+		  (or (> (length args) 1) (oref node postfix))
+		  )
+		 )
 		(pgqa-indent-operator-first-argument state indent i)
 	      )
 
-	  (if (and is-list (null arg-multiline))
-	      (when
-		  (or
-		   ;; If an "ordinary" expression follows a multi-line
-		   ;; operator within comma operator (e.g. SELECT list), break
-		   ;; the line so that the multi-line operator does not share
-		   ;; even a single line with the current argument.
-		   ;;
-		   ;; TODO Consider a custom variable to switch this behavior
-		   ;; on / off.
-		   arg-multiline-prev
+	  (when
+	      (and is-list
+		   (null arg-multiline)
+		   (or
+		    ;; If an "ordinary" expression follows a multi-line
+		    ;; operator within comma operator (e.g. SELECT list),
+		    ;; break the line so that the multi-line operator does not
+		    ;; share even a single line with the current argument.
+		    ;;
+		    ;; TODO Consider a custom variable to switch this behavior
+		    ;; on / off.
+		    arg-multiline-prev
 
-		   ;; Definitely break the line if user requires each target
-		   ;; list / from list entry to begin on a new line.
-		   ;;
-		   ;; Do nothing for i = 0 because pgqa-clause-item-newline
-		   ;; requires pgqa-clause-newline to be set, which takes care
-		   ;; of the first entry. Only take action if the comma is a
-		   ;; target list of FROM list (i.e. do not affect things like
-		   ;; function argument list).
-		   (and pgqa-clause-item-newline (> i 0)
-			(or arg-is-te arg-is-fe)))
+		    ;; Definitely break the line if user requires each target
+		    ;; list / from list entry to begin on a new line.
+		    ;;
+		    ;; Do nothing for i = 0 because pgqa-clause-item-newline
+		    ;; requires pgqa-clause-newline to be set, which takes
+		    ;; care of the first entry. Only take action if the comma
+		    ;; is a target list of FROM list (i.e. do not affect
+		    ;; things like function argument list).
+		    (and pgqa-clause-item-newline (> i 0)
+			 (or arg-is-te arg-is-fe))))
 
-		(pgqa-deparse-newline state indent)
-		(oset state next-space 0)))
+	    (pgqa-deparse-newline state indent)
+	    (oset state next-space 0))
 	  )
 
 	(when parens
-	  (if multiline
-	      ;; "(" should appear on a new line, indented as the argument
-	      ;; would be if there were no parentheses. (The argument itself
-	      ;; will eventually be given extra indentation.)
-	      (pgqa-indent-operator-first-argument state indent i)
-
-	    ;; Query in the (e.g. IN) expression should also start at a
-	    ;; separate line, regardless `multiline'. (Indentation of the
-	    ;; query will eventually be ensured by `pgqa-dump-subquery'.)
-	    (when arg-is-query
-	      (pgqa-deparse-newline state indent)
-	      ;; No space in front of the left parenthesis, besides the
-	      ;; indentation.
-	      (oset state next-space 0)))
-
 	  (pgqa-deparse-string state "(" indent)
 	  ;; No space, whatever follows "(".
 	  (oset state next-space 0))
