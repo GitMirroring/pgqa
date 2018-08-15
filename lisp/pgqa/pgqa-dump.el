@@ -943,6 +943,7 @@ indented."
 	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
 	     ;; FROM list entry?
 	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
+	     (arg-is-query (eq (eieio-object-class arg) 'pgqa-query))
 	     (arg-multiline)
 	     (indent-arg indent)
 	     (gui (oref node gui)))
@@ -1067,8 +1068,9 @@ indented."
 	(let ((indent-extra 0))
 	  (when multiline
 	    (setq indent-extra (1+ indent-extra))
-	    ;; The extra indentation due to parentheses, mentioned above.
-	    (if parens
+	    ;; The extra indentation due to parentheses, mentioned above. It
+	    ;; only applies to operators, not to subqueries.
+	    (if (and parens (null arg-is-query))
 		(setq indent-extra (1+ indent-extra))))
 	  (setq indent-arg (+ indent indent-extra))
 
@@ -1105,7 +1107,12 @@ indented."
 		   ;;
 		   ;; TODO Verify the behavior when the last expression of the
 		   ;; row is a multi-line operator.
-		   (or (null arg-is-list) (= (length (oref arg args)) 1)))
+		   (or (null arg-is-list) (= (length (oref arg args)) 1))
+
+		   ;; Subquery in an operator should have both opening and
+		   ;; closing parenthesis attached tightly to it, just like it
+		   ;; works for subquery in the FROM list.
+		   (null arg-is-query))
 	      (pgqa-deparse-newline state (1+ indent)))
 	  ;; Never space in front of ")".
 	  (oset state next-space 0)
