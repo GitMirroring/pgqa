@@ -880,9 +880,9 @@ indented."
 	   (eq (eieio-object-class node) 'pgqa-operator))
       (let ((op (oref node op)))
 
-	;; Comma is not a multi-line operator as such, only its arguments
-	;; are.
-	(null (string= op ",")))
+	;; List is not a multi-line operator as such, although its arguments
+	;; can be.
+	(null (object-of-class-p node 'pgqa-node-list)))
     )
   )
 
