@@ -1024,28 +1024,42 @@ indented."
 	      )
 
 	  (when
-	      (and is-list
-		   (null arg-multiline)
-		   (or
-		    ;; If an "ordinary" expression follows a multi-line
-		    ;; operator within comma operator (e.g. SELECT list),
-		    ;; break the line so that the multi-line operator does not
-		    ;; share even a single line with the current argument.
-		    ;;
-		    ;; TODO Consider a custom variable to switch this behavior
-		    ;; on / off.
-		    arg-multiline-prev
+	      (or
+	       (and is-list
 
-		    ;; Definitely break the line if user requires each target
-		    ;; list / from list entry to begin on a new line.
-		    ;;
-		    ;; Do nothing for i = 0 because pgqa-clause-item-newline
-		    ;; requires pgqa-clause-newline to be set, which takes
-		    ;; care of the first entry. Only take action if the comma
-		    ;; is a target list of FROM list (i.e. do not affect
-		    ;; things like function argument list).
-		    (and pgqa-clause-item-newline (> i 0)
-			 (or arg-is-te arg-is-fe))))
+		    ;; Multi-line argument takes care of the initial line
+		    ;; preparation itself.
+		    (null arg-multiline)
+
+		    (or
+		     ;; If an "ordinary" expression follows a multi-line
+		     ;; operator within comma operator (e.g. SELECT list),
+		     ;; break the line so that the multi-line operator does not
+		     ;; share even a single line with the current argument.
+		     ;;
+		     ;; TODO Consider a custom variable to switch this behavior
+		     ;; on / off.
+		     arg-multiline-prev
+
+		     ;; Definitely break the line if user requires each target
+		     ;; list / from list entry to begin on a new line.
+		     ;;
+		     ;; Do nothing for i = 0 because pgqa-clause-item-newline
+		     ;; requires pgqa-clause-newline to be set, which takes
+		     ;; care of the first entry. Only take action if the comma
+		     ;; is a target list of FROM list (i.e. do not affect
+		     ;; things like function argument list).
+		     (and pgqa-clause-item-newline (> i 0)
+			  (or arg-is-te arg-is-fe))))
+
+	       ;; Another reason to break the line is a query in an expression
+	       ;; (e.g. IN). If we didn't break the line here, the first line
+	       ;; (typically SELECT) whould be much more indented than the
+	       ;; following lines.
+	       ;;
+	       ;; XXX This should not be the 0-th argument - do we need to
+	       ;; assert it?
+	       (and pgqa-multiline-query arg-is-query))
 
 	    (pgqa-deparse-newline state indent)
 	    (oset state next-space 0))
