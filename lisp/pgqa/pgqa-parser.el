@@ -1732,7 +1732,6 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
 	 (text-only (or (null (equal major-mode 'pgqa-mode)) noninteractive))
 	 (query-start))
 
-
     ;; Markers and faces can exist if user called pgqa-parse and pgqa-deparse
     ;; individually.
     (pgqa-delete-query-gui)
