@@ -112,10 +112,11 @@ batch mode"))
     ;; pgqa-clause-newline. (pgqa-multiline-operator is cleared too, to make
     ;; the effect of pgqa-clause-newline visible). The test verifies that:
     ;; 1. the top level clause receives extra indentation if the "top keyword"
-    ;; (e.g. SELECT) reaches behind the first tab position, 2. all the lines
+    ;; (e.g. GROUP BY) reaches behind the first tab position, 2. all the lines
     ;; of the clause obey this indentation - this is why we adjust fill-column
     ;; too.
     (prepare-next-test)
+    (setq tab-width 4)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)

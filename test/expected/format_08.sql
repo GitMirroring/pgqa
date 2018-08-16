@@ -118,7 +118,7 @@ FROM    x,
         WHERE   j =
                 10)
         AS s ON i =
-                j
+            j
 
 SELECT
         *

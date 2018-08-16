@@ -123,7 +123,7 @@ FROM    (SELECT *
         WHERE   j =
                 1)
         AS s2 ON i =
-                j
+            j
 
 SELECT
         *
