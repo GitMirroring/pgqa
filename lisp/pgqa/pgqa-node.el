@@ -464,6 +464,17 @@ operator. nil indicates it's a prefix operator.")
     (pgqa-walk-gui node walker context))
   (funcall walker node context))
 
+;; Sublink is mostly treated like an operator, but it seems to deserve
+;; separate class. The :op slot indicates the sublink kind (e.g. EXISTS), and
+;; subquery is the only argument.
+;;
+;; TODO Simplify instance creation so that the subquery can be passed directly
+;; instead of being wrapped in a singl-element list.
+(defclass pgqa-sublink (pgqa-operator)
+  (
+   )
+  "Sublink node")
+
 ;; Some nodes are actually plain lists, but it's easier to work with a class
 ;; because it has a name.
 (defclass pgqa-node-list (pgqa-operator)

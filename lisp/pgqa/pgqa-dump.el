@@ -859,8 +859,6 @@ indented."
     (pgqa-dump i state indent context))
   (pgqa-dump-end node state))
 
-;; TODO Some other constructs need parentheses, e.g. query in a
-;; sublink. Should they be given certain precedence just because of this?
 (defun pgqa-child-op-needs-parens (node arg)
   "Find out if argument of an operator node should be parenthesized."
   (if (eq (eieio-object-class arg) 'pgqa-query)
@@ -877,7 +875,7 @@ indented."
   "Should the argument be printed in structured way?"
 
   (if (and pgqa-multiline-operator
-	   (eq (eieio-object-class node) 'pgqa-operator))
+	   (object-of-class-p node 'pgqa-operator))
       (let ((op (oref node op)))
 
 	;; List is not a multi-line operator as such, although its arguments
@@ -1056,9 +1054,6 @@ indented."
 	       ;; (e.g. IN). If we didn't break the line here, the first line
 	       ;; (typically SELECT) whould be much more indented than the
 	       ;; following lines.
-	       ;;
-	       ;; XXX This should not be the 0-th argument - do we need to
-	       ;; assert it?
 	       (and pgqa-multiline-query arg-is-query))
 
 	    (pgqa-deparse-newline state indent)

@@ -232,13 +232,19 @@ characters."
 (defvar pgqa-operator-group-or
   '(OPGROUP-OR pgqa-precedence-or "OR"))
 
+;; Sublinks are actually not operators, but should be treated alike in various
+;; contexts.
+(defvar pgqa-operator-group-sublink
+  '(OPGROUP-SUBLINK nil "EXISTS" "ANY" "ALL"))
+
 (defvar pgqa-operator-groups
   (list pgqa-operator-group-cast
 	pgqa-operator-group-times pgqa-operators-catalog
 	pgqa-operator-group-like pgqa-operator-group-like-special
 	pgqa-operator-group-cmp
 	pgqa-operator-group-test pgqa-operator-group-not
-	pgqa-operator-group-and pgqa-operator-group-or))
+	pgqa-operator-group-and pgqa-operator-group-or
+	pgqa-operator-group-sublink))
 
 ;; List of all operators (only strings, no metadata from the groups above).
 (defvar pgqa-all-operators
@@ -345,6 +351,26 @@ characters."
   (if prec-nonterm
       (list pattern prec-nonterm action)
     (list pattern action))
+  )
+
+(defun pgqa-create-sublink-expr-rule (kind)
+  (list
+   ;; Pattern
+   (list (gethash kind pgqa-terminal-hash)
+	 ?\( 'query ?\))
+
+   ;; Action
+   (list 'make-instance
+	 pgqa-sublink
+	 :op kind :args '(list $3)
+	 :prec nil
+	 :region '(pgqa-union-regions $region1 $1
+				      $region4 $4)
+
+	 :gui '(pgqa-gui-node :region (car $region1)
+			      :parent-kind 'operator)
+	 )
+   )
   )
 
 ;; Create rules for given operator group and add them to the list which is
@@ -739,6 +765,10 @@ whichever is available."
 	   )
 	  )
 
+    ;; IN and sublink rules must fall into expr-restr-rules so they can be
+    ;; used as input of binary operators, etc. It does not seem matter to
+    ;; which particular sublist we add them, as long as the sublist ends up in
+    ;; expr-restr-rules.
     (push
      (list
       ;; Pattern.
@@ -758,7 +788,16 @@ whichever is available."
 				 :parent-kind 'operator)
 	    )
       )
-     rule-sublist-2)
+     rule-sublist-3)
+
+    ;; TODO During analysis check that neither ALL nor ANY is at the top of
+    ;; the expression tree.
+    (push
+     (pgqa-create-sublink-expr-rule "ALL") rule-sublist-3)
+    (push
+     (pgqa-create-sublink-expr-rule "ANY") rule-sublist-3)
+    (push
+     (pgqa-create-sublink-expr-rule "EXISTS") rule-sublist-3)
 
     (setq rule-sublist-3
 	  (pgqa-create-operator-rules
