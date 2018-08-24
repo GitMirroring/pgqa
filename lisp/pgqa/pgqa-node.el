@@ -436,6 +436,40 @@
 (defmethod pgqa-node-walk ((node pgqa-data-type) walker context)
   (funcall walker node context))
 
+(defclass pgqa-case (pgqa-node)
+  (
+   (arg
+    :initarg :arg
+    :documentation "The expression following the CASE keyword.")
+
+   (branches
+    :initarg :branches
+    :documentation "A list of `pgqa-case-branch' instances.")
+
+   (else
+    :initarg :else
+    :documentation "The ELSE expression.")
+   )
+
+   "CASE expression")
+
+(defmethod pgqa-node-walk ((node pgqa-case) walker context)
+  (pgqa-node-walk-list (oref node branches) walker context)
+  (funcall walker node context))
+
+(defclass pgqa-case-branch (pgqa-expr)
+  (
+   ;; The (inherited) :args slot contains a 2-element list. The first and
+   ;; second element represent arguments of the WHEN and THEN clause
+   ;; respectively.
+   )
+
+  "The \"WHEN ... THEN ...\" part of CASE expression.")
+
+(defmethod pgqa-node-walk ((node pgqa-case-branch) walker context)
+  (pgqa-node-walk-list (oref node args) walker context)
+  (funcall walker node context))
+
 (defclass pgqa-operator (pgqa-expr)
   (
    ;; TODO Rename to 'code ?

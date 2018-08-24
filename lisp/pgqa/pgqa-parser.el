@@ -412,9 +412,10 @@ characters."
 ;;
 ;; TODO Consider if strings are safer than symbols, in terms of conflict with
 ;; other elisp modules.
-(defvar pgqa-keyword-symbols '(AS BY DELETE FROM FULL GROUP HAVING INNER
-  INSERT INTO JOIN LATERAL LEFT LIMIT ON ORDER OUTER RIGHT UPDATE
-  RETURNING SELECT SET VALUES WHERE WITH))
+(defvar pgqa-keyword-symbols
+  '(AS BY CASE DELETE ELSE END FROM FULL GROUP HAVING INNER INSERT INTO JOIN
+       LATERAL LEFT LIMIT ON ORDER OUTER RIGHT UPDATE RETURNING SELECT SET
+       THEN VALUES WHEN WHERE WITH))
 
 (defvar-local pgqa-query-tree nil
   "Tree of the last successfully parsed query.")
@@ -858,6 +859,46 @@ whichever is available."
 	     )
 	    )
 	  )
+
+    ;; CASE expression.
+    (push
+     '(
+       ;; Pattern.
+       (case-expr-header case-expr-branches ELSE expr END)
+
+       ;; Action
+       ;;
+       ;; header is a 2-element list containing the argument (i.e. the
+       ;; expression following the CASE keyword or nil if there's no argument)
+       ;; and region of the CASE keyword.
+       (let ((header $1))
+	 (make-instance
+	  'pgqa-case
+	  :arg (car header)
+	  :branches $2
+	  :else $4
+	  :region (pgqa-union-regions (cdr header) nil $region5 $5)
+	  )
+	 )
+       )
+     rule-sublist-6)
+
+    (push
+     '(
+       ;; Pattern.
+       (case-expr-header case-expr-branches END)
+
+       ;; Action
+       (let ((header $1))
+	 (make-instance
+	  'pgqa-case
+	  :arg (car header)
+	  :branches $2
+	  :region (pgqa-union-regions (cdr header) nil $region3 $3)
+	  )
+	 )
+       )
+     rule-sublist-6)
 
     (setq expr-restr-rules
 	  (seq-concatenate
@@ -1452,6 +1493,35 @@ whichever is available."
 				:args args-new
 				:region (oref $1 region))
 		 )
+	       )
+	      )
+	     )
+
+	   ;; CASE expression components.
+	   '(
+	     (case-expr-header
+	      ((CASE)
+	       (list nil (pgqa-get-region $region1 $1)))
+
+	      ((CASE expr)
+	       (list $2 (pgqa-union-regions $region1 nil nil $2)))
+	      )
+
+	     (case-expr-branches
+	      ((case-expr-branch)
+	       (list $1))
+
+	      ((case-expr-branches case-expr-branch)
+	       (append $1 (list $2)))
+	      )
+
+	     (case-expr-branch
+	      ((WHEN expr THEN expr)
+	       (make-instance 'pgqa-case-branch
+			      :args (list $2 $4)
+			      :region (pgqa-union-regions
+				       $region1 $1
+				       $region4 $4))
 	       )
 	      )
 	     )

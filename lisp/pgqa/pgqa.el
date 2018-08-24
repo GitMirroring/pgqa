@@ -76,6 +76,21 @@ variables are set."
   :type 'boolean
 )
 
+(defcustom pgqa-multiline-case nil
+  "If non-nil, each branch of the CASE expression will start on a new line.
+
+Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
+variables are set."
+  :type 'boolean
+)
+
+(defcustom pgqa-multiline-case-branch nil
+  "If non-nil, THEN keyword of the CASE expression will start on a new line.
+
+Can only be set if `pgqa-multiline-case'is set."
+  :type 'boolean
+)
+
 (defcustom pgqa-clause-keyword-right nil
   "If non-nil, the clause keyword (SELECT, FROM, WHERE, etc.) will be right
 aligned
@@ -101,14 +116,31 @@ Can only be set if `pgqa-multiline-query' is set."
       (if (null pgqa-multiline-join)
 	  (user-error "`pgqa-join-newline' requires `pgqa-multiline-join'")))
 
+  (if pgqa-multiline-case-branch
+      (if (null pgqa-multiline-case)
+	  (user-error "`pgqa-multiline-case-branch' requires `pgqa-multiline-case'")))
+
   (if pgqa-multiline-operator
+      ;; If the JOIN keyword or the THEN keyword of the CASE expression
+      ;; followed an operator expression in the ON clausewhich is printed out
+      ;; in the multiline form, it would become incorrectly indented.
+      ;;
       ;; XXX pgqa-multiline-query is redundant here now, but I'm not sure if
       ;; this dependency should be removed. If pgqa-multiline-join became
       ;; unnecessary for pgqa-multiline-operator someday, pgqa-multiline-query
       ;; would have to be added again.
+      (if (or (null pgqa-multiline-query) (null pgqa-multiline-join)
+	      (null pgqa-multiline-case-branch))
+	  (user-error "`pgqa-multiline-operator' requires all `pgqa-multiline-query' and `pgqa-multiline-join' and `pgqa-multiline-case-branch'")))
+
+  (if pgqa-multiline-case
+      ;; If the JOIN keyword followed a CASE expression in the ON clausewhich
+      ;; is printed out in the multiline form, it would become incorrectly
+      ;; indented.
+      ;;
+      ;; XXX Likewise, pgqa-multiline-query is redundant here.
       (if (or (null pgqa-multiline-query) (null pgqa-multiline-join))
-	  (user-error "`pgqa-multiline-operator' requires both
-`pgqa-multiline-query' and `pgqa-multiline-join'")))
+	  (user-error "`pgqa-multiline-case' requires both `pgqa-multiline-query' and `pgqa-multiline-join'")))
 
   (if pgqa-clause-newline
       (if (null pgqa-multiline-query)
@@ -250,8 +282,8 @@ of the last processed query respectively.")
 ;; other elisp modules.
 (defvar pgqa-keywords-highlight-only
   '(
-   BEGIN COMMENT CREATE DECLARE ELSE END EXCEPTION FUNCTION IF
-   LANGUAGE RETURN RETURNS TABLE THEN))
+   BEGIN COMMENT CREATE DECLARE EXCEPTION FUNCTION IF
+   LANGUAGE RETURN RETURNS TABLE))
 
 ;; Turn pgqa-keywords-base list into a regular expression.
 (defun pgqa-keywords ()

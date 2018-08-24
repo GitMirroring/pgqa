@@ -185,6 +185,8 @@ representation.")
   (dolist (slot slots)
     (set-slot-value state (car slot) (car (cdr slot)))))
 
+;; TODO Check if call is always followed by (oset state next-space 0). If so,
+;; incorporate it into the method.
 (defmethod pgqa-deparse-newline ((state pgqa-deparse-state) indent)
   "Adjust deparse state so that deparsing continues at a new line, properly
 indented."
@@ -859,6 +861,73 @@ indented."
     (pgqa-dump i state indent context))
   (pgqa-dump-end node state))
 
+(defmethod pgqa-dump ((node pgqa-case) state indent context)
+  "Print out the CASE expression."
+
+  (pgqa-dump-start node state)
+
+  ;; The multi-line output should start exactly at the indentation which is
+  ;; determined by the indent argument, so new line is needed.
+  (when (and pgqa-multiline-case (null (oref state line-empty)))
+    (pgqa-deparse-newline state indent)
+    (oset state next-space 0))
+
+  (pgqa-deparse-string state "CASE" indent)
+
+  (let ((indent-2 indent))
+    (if pgqa-multiline-case
+      (setq indent-2 (1+ indent-2)))
+
+    (if (oref node arg)
+	;; Even the argument deserves extra indentation, in case it spans
+	;; multiple lines.
+	(pgqa-dump (oref node arg) state indent-2 context))
+
+    (dolist (branch (oref node branches))
+      (when pgqa-multiline-case
+	(pgqa-deparse-newline state indent-2)
+	(oset state next-space 0))
+      (pgqa-dump branch state indent-2 context))
+
+    (when (slot-boundp node 'else)
+      (when pgqa-multiline-case
+	(pgqa-deparse-newline state indent-2)
+	(oset state next-space 0))
+      (pgqa-deparse-string state "ELSE" indent-2)
+      (pgqa-dump (oref node else) state indent-2 context))
+    )
+  (when pgqa-multiline-case
+    (pgqa-deparse-newline state indent)
+    (oset state next-space 0))
+  (pgqa-deparse-string state "END" indent)
+  (pgqa-dump-end node state))
+
+(defmethod pgqa-dump ((node pgqa-case-branch) state indent context)
+  "Print out a single branch (WHEN ... THEN ...) of the CASE expression."
+
+  (pgqa-dump-start node state)
+  (let* ((args (oref node args))
+	 (when-expr (car args))
+	 (then-expr (car (cdr args))))
+    (pgqa-deparse-string state "WHEN" indent)
+    ;; The arguments should get extra indentation, in case they span multiple
+    ;; lines.
+    (pgqa-dump when-expr state (1+ indent) context)
+
+    (when pgqa-multiline-case-branch
+      (pgqa-deparse-newline state indent)
+      (oset state next-space 0))
+
+    (pgqa-deparse-string state "THEN" indent)
+    (pgqa-dump then-expr state (1+ indent) context))
+
+  ;; If the WHEN and THEN clauses are separated by a newline, the whole CASE
+  ;; expression looks better if an extra line break is added in front of the
+  ;; next branch (or in front of the ELSE clause).
+  (if pgqa-multiline-case-branch
+      (pgqa-deparse-newline state 0))
+  (pgqa-dump-end node state))
+
 (defun pgqa-child-op-needs-parens (node arg)
   "Find out if argument of an operator node should be parenthesized."
   (if (eq (eieio-object-class arg) 'pgqa-query)
@@ -874,8 +943,13 @@ indented."
 (defun pgqa-is-multiline-operator (node)
   "Should the argument be printed in structured way?"
 
+  ;; TODO Take CASE expression into account.
   (if (and pgqa-multiline-operator
-	   (object-of-class-p node 'pgqa-operator))
+	   (or
+	    (object-of-class-p node 'pgqa-operator)
+	    (and
+	     pgqa-multiline-case
+	     (object-of-class-p node 'pgqa-case))))
       (let ((op (oref node op)))
 
 	;; List is not a multi-line operator as such, although its arguments

@@ -265,6 +265,22 @@ representation.")
 
   (pgqa-list-slot-to-lisp node state args (1+ indent)))
 
+(defmethod pgqa-dump-raw ((node pgqa-case) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+
+  (if (oref node arg)
+      (pgqa-node-slot-to-lisp node state arg (1+ indent)))
+  (pgqa-list-slot-to-lisp node state branches (1+ indent))
+  (if (slot-boundp node 'else)
+      (pgqa-node-slot-to-lisp node state else (1+ indent)))
+
+  (pgqa-dump-raw-node node-end node state indent))
+
+(defmethod pgqa-dump-raw ((node pgqa-case-branch) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+  (pgqa-list-slot-to-lisp node state args (1+ indent))
+  (pgqa-dump-raw-node node-end node state indent))
+
 (defmethod pgqa-dump-raw ((node pgqa-operator) state indent)
   (pgqa-dump-raw-node node-start node state indent)
 
