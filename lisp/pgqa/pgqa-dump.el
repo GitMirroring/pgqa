@@ -236,12 +236,11 @@ indented."
     ;; TODO Consider if there are special cases not to subject to this
     ;; restriction, and maybe introduce custom variable that allows breaking
     ;; even the zero space.
-    (if (and fill-column (> space 0)
-	     (> (+ (oref state next-column) col-incr) fill-column))
-	(progn
-	  (pgqa-deparse-newline state indent)
-	  ;; No space (in addition to indentation) after newline.
-	  (oset state next-space 0)))
+    (when (and fill-column (> space 0)
+	       (> (+ (oref state next-column) col-incr) fill-column))
+      (pgqa-deparse-newline state indent)
+      ;; No space (in addition to indentation) after newline.
+      (oset state next-space 0))
 
     (pgqa-deparse-space state))
   )
