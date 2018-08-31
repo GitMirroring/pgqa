@@ -122,7 +122,7 @@ Can only be set if `pgqa-multiline-query' is set."
 
   (if pgqa-multiline-operator
       ;; If the JOIN keyword or the THEN keyword of the CASE expression
-      ;; followed an operator expression in the ON clausewhich is printed out
+      ;; followed an operator expression in the ON clause which is printed out
       ;; in the multiline form, it would become incorrectly indented.
       ;;
       ;; XXX pgqa-multiline-query is redundant here now, but I'm not sure if
