@@ -907,18 +907,24 @@ indented."
   (pgqa-dump-start node state)
   (let* ((args (oref node args))
 	 (when-expr (car args))
-	 (then-expr (car (cdr args))))
+	 (then-expr (car (cdr args)))
+	 (indent-2 indent))
     (pgqa-deparse-string state "WHEN" indent)
-    ;; The arguments should get extra indentation, in case they span multiple
-    ;; lines.
-    (pgqa-dump when-expr state (1+ indent) context)
+
+    ;; The arguments should get extra indentation, if they span multiple
+    ;; lines. (Not sure it looks nice if pgqa-multiline-case is sufficient to
+    ;; cause this extra indentation.)
+    (if pgqa-multiline-case-branch
+	(setq indent-2 (1+ indent-2)))
+
+    (pgqa-dump when-expr state indent-2 context)
 
     (when pgqa-multiline-case-branch
       (pgqa-deparse-newline state indent)
       (oset state next-space 0))
 
     (pgqa-deparse-string state "THEN" indent)
-    (pgqa-dump then-expr state (1+ indent) context))
+    (pgqa-dump then-expr state indent-2 context))
 
   ;; If the WHEN and THEN clauses are separated by a newline, the whole CASE
   ;; expression looks better if an extra line break is added in front of the
