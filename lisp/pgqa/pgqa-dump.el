@@ -949,11 +949,10 @@ indented."
 	    (and
 	     pgqa-multiline-case
 	     (object-of-class-p node 'pgqa-case))))
-      (let ((op (oref node op)))
 
-	;; List is not a multi-line operator as such, although its arguments
-	;; can be.
-	(null (object-of-class-p node 'pgqa-node-list)))
+      ;; List is not a multi-line operator as such, although its arguments
+      ;; can be.
+      (null (object-of-class-p node 'pgqa-node-list))
     )
   )
 
