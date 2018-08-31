@@ -462,6 +462,54 @@ to be set.
 
 @page
 @noindent
+If @code{pgqa-multiline-case} is enabled, each branch of @code{CASE}
+expression is printed on a new line:
+
+@example
+SELECT
+        p.name,
+        CASE
+                WHEN l.name = 'GPL' THEN 'copyleft'
+                WHEN l.name IN ('BSD', 'MIT') THEN 'permissive'
+                ELSE 'unrecognized'
+        END
+FROM
+        projects AS p
+        JOIN licenses AS l ON l.id = p.license_id;
+@end example
+
+@noindent
+@code{pgqa-multiline-case} requires @code{pgqa-multiline-join}
+to be set.
+
+@noindent
+If @code{pgqa-multiline-case-branch} is enabled, each branch of
+@code{CASE} expression is broken into 2 lines. In addition, the
+branches are separated by an empty line.
+
+@example
+SELECT
+        p.name,
+        CASE
+                WHEN l.name = 'GPL'
+                THEN 'copyleft'
+
+                WHEN l.name IN ('BSD', 'MIT')
+                THEN 'permissive'
+
+                ELSE 'unrecognized'
+        END
+FROM
+        projects AS p
+        JOIN licenses AS l ON l.id = p.license_id;
+@end example
+
+@noindent
+@code{pgqa-multiline-case-branch} requires @code{pgqa-multiline-case}
+to be set.
+
+@page
+@noindent
 @code{pgqa-multiline-operator} setting can help you understand complex
 expressions. If this is set, operator expressions are printed out in
 structured way --- exactly the way PGQA understands them:
@@ -500,8 +548,9 @@ ORDER BY
 @end example
 
 @noindent
-@code{pgqa-multiline-operator} requires @code{pgqa-multiline-join}
-to be set.
+@code{pgqa-multiline-operator} requires both
+@code{pgqa-multiline-join} and @code{pgqa-multiline-case-branch} to be
+set.
 
 @noindent
 @code{pgqa-print-as} setting determines whether expression or table
