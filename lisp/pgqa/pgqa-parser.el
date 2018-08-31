@@ -373,6 +373,27 @@ characters."
    )
   )
 
+(defun pgqa-create-in-expr-rule (input)
+  (list
+   ;; Pattern
+   (list 'expr-restr
+	 (gethash "IN" pgqa-terminal-hash)
+	 ?\( input ?\))
+
+   ;; Action
+   (list 'make-instance
+	 pgqa-operator
+	 :op "IN" :args '(list $1 $4)
+	 :prec pgqa-precedence-like
+	 :region '(pgqa-union-regions $region1 $1
+				      $region5 $5)
+
+	 :gui '(pgqa-gui-node :region (car $region2)
+			      :parent-kind 'operator)
+	 )
+   )
+  )
+
 ;; Create rules for given operator group and add them to the list which is
 ;; eventually used to generate the grammar.
 (defun pgqa-create-operator-rules (group result op-hash create-func
@@ -771,26 +792,7 @@ whichever is available."
     ;; which particular sublist we add them, as long as the sublist ends up in
     ;; expr-restr-rules.
     (push
-     (list
-      ;; Pattern.
-      (list 'expr-restr
-	    (gethash "IN" pgqa-terminal-hash)
-	    ?\( 'query ?\))
-
-      ;; Action
-      (list 'make-instance
-	    pgqa-operator
-	    :op "IN" :args '(list $1 $4)
-	    :prec pgqa-precedence-like
-	    :region '(pgqa-union-regions $region1 $1
-					 $region5 $5)
-
-	    :gui '(pgqa-gui-node :region (car $region2)
-				 :parent-kind 'operator)
-	    )
-      )
-     rule-sublist-3)
-
+     (pgqa-create-in-expr-rule 'query) rule-sublist-3)
     ;; TODO During analysis check that neither ALL nor ANY is at the top of
     ;; the expression tree.
     (push
@@ -799,6 +801,11 @@ whichever is available."
      (pgqa-create-sublink-expr-rule "ANY") rule-sublist-3)
     (push
      (pgqa-create-sublink-expr-rule "EXISTS") rule-sublist-3)
+
+    ;; IN (expressin list) is actually not a sublink, but this seems to be the
+    ;; best location for it in the rule list.
+    (push
+     (pgqa-create-in-expr-rule 'expr-list) rule-sublist-3)
 
     (setq rule-sublist-3
 	  (pgqa-create-operator-rules
