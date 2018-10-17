@@ -1026,6 +1026,57 @@ whichever is available."
 	      )
 
 	     (query
+	      ((select-query)
+	       $1)
+
+	      ((insert-query)
+	       $1)
+
+	      ((update-query)
+	       $1)
+	      )
+
+	     (insert-query
+	      ((INSERT INTO insert-table-expr select-query)
+	       (make-instance 'pgqa-query :kind "INSERT"
+			      :insert-table-expr $3
+			      :insert-input $4
+			      :region (pgqa-union-regions
+				       $region1 nil nil $4))
+	       )
+	      )
+
+	     (insert-table-expr
+	      ((sql-object)
+	       (list $1))
+
+	      ((sql-object ?\( insert-col-list ?\) )
+	       (list $1 $3))
+	      )
+
+	     (insert-col-list
+	      ((insert-col-list-entry)
+	       (make-instance 'pgqa-node-list
+			      :args (list $1)
+			      :prec pgqa-precedence-comma
+			      :region (pgqa-get-region $region1 nil))
+	       )
+
+	      ((insert-col-list ?, insert-col-list-entry)
+	       (let* ((nl $1))
+		 (oset nl args (append (oref $1 args) (list $3)))
+		 (oset nl region (pgqa-union-regions nil nl nil $3))
+		 nl)
+	       )
+	      )
+
+	     (insert-col-list-entry
+	      ((SYMBOL)
+	       (make-instance 'pgqa-obj
+			      :args (list $1)
+			      :region (pgqa-get-region $region1 nil))))
+
+	     (select-query
 	      ((select-expr)
 	       (make-instance 'pgqa-query :kind "SELECT"
 			      ;; $1 should be instance of pgqa-expr, with
@@ -1048,7 +1099,9 @@ whichever is available."
 			      :group-having-sort-part $3
 			      :region (pgqa-union-regions nil $1 nil $3))
 	       )
+	      )
 
+	     (update-query
 	      ((update-expr update-set-expr)
 	       (make-instance 'pgqa-query :kind "UPDATE"
 			      ;; $2 should be pgqa-expr, having the targetlist

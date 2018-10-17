@@ -176,6 +176,8 @@ representation.")
       (pgqa-node-slot-to-lisp node state order-by (1+ indent)))
   (if (oref node target-table)
       (pgqa-node-slot-to-lisp node state target-table (1+ indent)))
+  (if (oref node insert-cols)
+      (pgqa-node-slot-to-lisp node state insert-cols (1+ indent)))
 
   (pgqa-dump-raw-node node-end node state indent))
 

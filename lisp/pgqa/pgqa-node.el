@@ -166,6 +166,8 @@
   (dolist (node node-list)
     (pgqa-node-walk node walker context)))
 
+;; CAUTION! Keep `pgqa-copy-common-query-slots' up-to-date if adding new
+;; slots.
 (defclass pgqa-query (pgqa-node)
   (
    (kind :initarg :kind)
@@ -187,11 +189,34 @@
    (order-by :initarg :order-by
 	     :initform nil)
 
+   ;; A list used temporarily when parsing an INSERT query. The first element
+   ;; is table name (eventually to be assigned to target-table' slot). If the
+   ;; list has 2nd element, it's a list of columns (eventually to be assigned
+   ;; to insert-cols slot).
+   (insert-table-expr :initarg :insert-table-expr
+		      :initform nil)
+
    ;; Table subject to INSERT / UPDATE / DELETE.
-   (target-table :initarg :target-table
-		 :initform nil)
+   (target-table :initarg :target-table :initform nil)
+
+   ;; Column list if the query is INSERT command.
+   (insert-cols :initarg :insert-cols :initform nil)
+
+   ;; Either SELECT query or VALUES clause of INSERT command.
+   (insert-input :initarg :insert-input :initform nil)
    )
   "A generic SQL query (or subquery).")
+
+(defun pgqa-copy-common-query-slots (dst src)
+  (oset dst target-expr (oref src target-expr))
+  (if (oref src from-expr)
+      (oset dst from-expr (oref src from-expr)))
+  (if (oref src group-by)
+      (oset dst group-by (oref src group-by)))
+  (if (oref src having)
+      (oset dst having (oref src having)))
+  (if (oref src order-by)
+      (oset dst order-by (oref src order-by))))
 
 (defmethod pgqa-node-walk ((node pgqa-query) walker context)
   (if (oref node target-expr)
@@ -199,6 +224,9 @@
 
   (if (oref node target-table)
       (pgqa-node-walk (oref node target-table) walker context))
+
+  (if (oref node insert-input)
+      (pgqa-node-walk (oref node insert-input) walker context))
 
   (if (oref node from-expr)
       (let ((fe (oref node from-expr)))
@@ -349,7 +377,8 @@
 (defun pgqa-flatten-query-tree (node context)
   (if (eq (eieio-object-class node) 'pgqa-query)
       (let ((ghs (oref node group-having-sort-part))
-	    (gh))
+	    (gh)
+	    (kind (oref node kind)))
 	(when ghs
 	  (setq gh (oref ghs group-having))
 	  (when gh
@@ -358,7 +387,21 @@
 	  (oset node order-by (oref ghs sort))
 
 	  ;; The slot is no longer needed.
-	  (oset node group-having-sort-part nil))))
+	  (oset node group-having-sort-part nil))
+
+	(when (string= kind "INSERT")
+	  (let ((input (oref node insert-input))
+		(ite (oref node insert-table-expr)))
+
+	    ;; Copy the actual slots.
+	    (pgqa-copy-common-query-slots node input)
+
+	    (oset node target-table (car ite))
+	    (if (cdr ite)
+		(oset node insert-cols (nth 1 ite))))
+	  )
+	)
+    )
   )
 
 (defclass pgqa-func-call (pgqa-node)

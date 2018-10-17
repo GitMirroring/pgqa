@@ -372,12 +372,16 @@ indented."
 	  ;; TODO Put the following into a separate function
 	  (let ((top-clauses)
 		(max-width 0)
-		(indent-expr))
+		(indent-expr)
+		(kind (oref node kind)))
 	    (if (oref node target-expr)
 		(push "SELECT" top-clauses))
 
 	    (if (oref node target-table)
-		(push "UPDATE" top-clauses))
+		(if (string= kind "UPDATE")
+		    (push "UPDATE" top-clauses)
+		  (if (string= kind "INSERT")
+		      (push "INSERT INTO" top-clauses))))
 
 	    (if (oref node from-expr)
 		(let ((fe (oref node from-expr)))
@@ -437,8 +441,33 @@ indented."
 	      (te (oref node target-expr)))
 	  (pgqa-deparse-top-keyword state "UPDATE" t)
 	  (pgqa-dump tt state indent-clause context)
+	  (if pgqa-clause-newline
+	      (pgqa-deparse-newline state indent-clause))
 	  (pgqa-deparse-top-keyword state "SET" nil)
+	  (if pgqa-clause-newline
+	      (pgqa-deparse-newline state indent-clause))
 	  (pgqa-dump te state indent-clause context)))
+
+    (if (string= (oref node kind) "INSERT")
+	(let ((tt (oref node target-table))
+	      (te (oref node target-expr))
+	      (ic (oref node insert-cols)))
+	  (pgqa-deparse-top-keyword state "INSERT INTO" t)
+	  (if pgqa-clause-newline
+	      (pgqa-deparse-newline state indent-clause))
+	  (pgqa-dump tt state indent-clause context)
+	  (when ic
+	    (oset state next-space 0)
+	    (pgqa-deparse-string state "(" indent)
+	    (pgqa-dump ic state indent-clause context)
+	    (oset state next-space 0)
+	    (pgqa-deparse-string state ")" indent))
+	  (if te
+	      (pgqa-deparse-top-keyword state "SELECT" nil))
+	  (if pgqa-clause-newline
+	      (pgqa-deparse-newline state indent-clause))
+	  (pgqa-dump te state indent-clause context)
+	  ))
 
     (if (oref node from-expr)
 	(let ((from-expr (oref node from-expr)))
