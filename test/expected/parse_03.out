@@ -9,12 +9,18 @@
                 :op ::
                 :args
                   (
-                    1
+                    (number
+                      1
+                      )
                     (data-type
                       :args
                         (
-                          double
-                          precision
+                          (obj
+                            double
+                            )
+                          (obj
+                            precision
+                            )
                           )
                     )
                 )

@@ -5,16 +5,22 @@
         (
           (target-entry
             :expr
-              a.i
+              (obj
+                a.i
+                )
             )
           (target-entry
             :expr
               (func-call
                 :name
-                  avg
+                  (obj
+                    avg
+                    )
                 :args
                   (
-                    b.j
+                    (obj
+                      b.j
+                      )
                     )
                 )
             )
@@ -36,7 +42,9 @@
                         :kind table
                         :args
                           (
-                            a
+                            (obj
+                              a
+                              )
                             )
                         )
                       (from-list-entry
@@ -57,7 +65,9 @@
                                     (
                                       (target-entry
                                         :expr
-                                          j
+                                          (obj
+                                            j
+                                            )
                                         )
                                       )
                                   )
@@ -69,7 +79,9 @@
                                         :kind table
                                         :args
                                           (
-                                            b
+                                            (obj
+                                              b
+                                              )
                                             )
                                         )
                                       )
@@ -78,8 +90,12 @@
                                       :op =
                                       :args
                                         (
-                                          i
-                                          j
+                                          (obj
+                                            i
+                                            )
+                                          (obj
+                                            j
+                                            )
                                           )
                                       )
                                   )
@@ -88,7 +104,9 @@
                         )
                       )
                   :qual
-                    true
+                    (obj
+                      true
+                      )
                   )
                 (from-list-entry
                   :alias
@@ -108,7 +126,9 @@
                               (
                                 (target-entry
                                   :expr
-                                    x
+                                    (obj
+                                      x
+                                      )
                                   )
                                 )
                             )
@@ -120,7 +140,9 @@
                                   :kind table
                                   :args
                                     (
-                                      y
+                                      (obj
+                                        y
+                                        )
                                       )
                                   )
                                 )
@@ -134,8 +156,12 @@
                 :op =
                 :args
                   (
-                    s1.x
-                    s2.i
+                    (obj
+                      s1.x
+                      )
+                    (obj
+                      s2.i
+                      )
                     )
                 )
             )
@@ -149,7 +175,9 @@
             (
               (target-entry
                 :expr
-                  a.i
+                  (obj
+                    a.i
+                    )
                 )
               )
           )
@@ -168,13 +196,19 @@
                       (
                         (func-call
                           :name
-                            avg
+                            (obj
+                              avg
+                              )
                           :args
                             (
-                              b.j
+                              (obj
+                                b.j
+                                )
                               )
                           )
-                        1
+                        (number
+                          1
+                          )
                         )
                     )
                 )
@@ -189,7 +223,9 @@
             (
               (target-entry
                 :expr
-                  a.i
+                  (obj
+                    a.i
+                    )
                 )
               )
           )

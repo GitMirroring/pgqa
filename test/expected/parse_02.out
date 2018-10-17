@@ -5,7 +5,9 @@
         (
           (target-entry
             :expr
-              *
+              (obj
+                *
+                )
             )
           )
       )
@@ -17,7 +19,9 @@
             :kind table
             :args
               (
-                a
+                (obj
+                  a
+                  )
                 )
             )
           )
@@ -34,17 +38,27 @@
                       :op >
                       :args
                         (
-                          i
-                          0
+                          (obj
+                            i
+                            )
+                          (number
+                            0
+                            )
                           )
                       )
                     (operator
                       :op BETWEEN
                       :args
                         (
-                          i
-                          1
-                          2
+                          (obj
+                            i
+                            )
+                          (number
+                            1
+                            )
+                          (number
+                            2
+                            )
                           )
                       )
                     )
@@ -53,8 +67,12 @@
                 :op <
                 :args
                   (
-                    j
-                    0
+                    (obj
+                      j
+                      )
+                    (number
+                      0
+                      )
                     )
                 )
               )

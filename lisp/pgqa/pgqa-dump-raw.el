@@ -241,24 +241,33 @@ representation.")
   (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-string) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+
   (pgqa-dump-raw-append state
 			(format "%s%s\n"
-				(pgqa-lisp-indent-string indent)
+				(pgqa-lisp-indent-string (1+ indent))
 				(oref node value)))
-  )
+
+  (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-number) state indent)
+  (pgqa-dump-raw-node node-start node state indent)
+
   (pgqa-dump-raw-append state
 			(format "%s%s\n"
-				(pgqa-lisp-indent-string indent)
+				(pgqa-lisp-indent-string (1+ indent))
 				(oref node value)))
-  )
+
+  (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-obj) state indent)
-    (pgqa-dump-raw-append state
-			  (format "%s%s\n"
-				  (pgqa-lisp-indent-string indent)
-				  (mapconcat 'format (oref node args) "."))))
+  (pgqa-dump-raw-node node-start node state indent)
+
+  (pgqa-dump-raw-append state
+			(format "%s%s\n"
+				(pgqa-lisp-indent-string (1+ indent))
+				(mapconcat 'format (oref node args) ".")))
+  (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-data-type) state indent)
   (pgqa-dump-raw-node node-start node state indent)
