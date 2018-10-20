@@ -964,8 +964,14 @@ indented."
 
 (defun pgqa-child-op-needs-parens (node arg)
   "Find out if argument of an operator node should be parenthesized."
-  (if (eq (eieio-object-class arg) 'pgqa-query)
-      ;; Query as an argument should always be parenthesized.
+  (if
+      (or
+       ;; Query as an argument should always be parenthesized.
+       (eq (eieio-object-class arg) 'pgqa-query)
+
+       ;; Sublink can have either query or an (array) expression as an
+       ;; argument, both of which should always be parenthesized.
+       (eq (eieio-object-class node) 'pgqa-sublink))
       t
     (let ((prec (oref node prec))
 	  (prec-child
@@ -1168,6 +1174,12 @@ indented."
 	  )
 
 	(when parens
+	  ;; In case we're not at the start of a new line, so make sure that
+	  ;; there's no space between the sublink keyword and the left
+	  ;; parenthesis. XXX Consider customization variable that allows such
+	  ;; a space.
+	  (if (eq (eieio-object-class node) 'pgqa-sublink)
+	      (oset state next-space 0))
 	  (pgqa-deparse-string state "(" indent)
 	  ;; No space, whatever follows "(".
 	  (oset state next-space 0))

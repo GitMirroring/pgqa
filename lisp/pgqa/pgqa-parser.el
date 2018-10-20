@@ -353,11 +353,15 @@ characters."
     (list pattern action))
   )
 
-(defun pgqa-create-sublink-expr-rule (kind)
+;; Some sublinks can have both query and (array) expression as an
+;; argument. Pass arg_query as appropriate.
+(defun pgqa-create-sublink-expr-rule (kind arg_query)
   (list
    ;; Pattern
    (list (gethash kind pgqa-terminal-hash)
-	 ?\( 'query ?\))
+	 ;; Use expr-restr non-terminal instead of expr because logical
+	 ;; operators cannot produce arrays.
+	 ?\( (if arg_query 'query 'expr-restr) ?\))
 
    ;; Action
    (list 'make-instance
@@ -796,11 +800,15 @@ whichever is available."
     ;; TODO During analysis check that neither ALL nor ANY is at the top of
     ;; the expression tree.
     (push
-     (pgqa-create-sublink-expr-rule "ALL") rule-sublist-3)
+     (pgqa-create-sublink-expr-rule "ALL" t) rule-sublist-3)
     (push
-     (pgqa-create-sublink-expr-rule "ANY") rule-sublist-3)
+     (pgqa-create-sublink-expr-rule "ALL" nil) rule-sublist-3)
     (push
-     (pgqa-create-sublink-expr-rule "EXISTS") rule-sublist-3)
+     (pgqa-create-sublink-expr-rule "ANY" t) rule-sublist-3)
+    (push
+     (pgqa-create-sublink-expr-rule "ANY" nil) rule-sublist-3)
+    (push
+     (pgqa-create-sublink-expr-rule "EXISTS" t) rule-sublist-3)
 
     ;; IN (expressin list) is actually not a sublink, but this seems to be the
     ;; best location for it in the rule list.
