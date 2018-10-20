@@ -983,7 +983,6 @@ indented."
 (defun pgqa-is-multiline-operator (node)
   "Should the argument be printed in structured way?"
 
-  ;; TODO Take CASE expression into account.
   (if (and pgqa-multiline-operator
 	   (or
 	    (object-of-class-p node 'pgqa-operator)
