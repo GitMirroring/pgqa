@@ -1287,14 +1287,6 @@ other parts of the query parts by SQL concatenation operator."
 
   :type 'string)
 
-(defcustom pgqa-query-tree-buffer "*pgqa-query-tree-text*"
-  "Name of buffer to which `pgqa-parse' function writes textual form of the
-query tree.
-
-If nil, then `pgqa-parse' does not converte the tree to text."
-
-  :type 'string)
-
 (defcustom pgqa-query-tree-print-region t
   "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
 

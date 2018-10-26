@@ -133,7 +133,8 @@ If the PGQA mode is active, @kbd{C-c >} key sequence runs command
 single SQL query. The command parses the query string and puts the
 internal format (tree) to @code{pgqa-query-tree} buffer-local
 variable. The tree consists of nodes that represent query parts such
-as tables, joins, expressions, etc.
+as tables, joins, expressions, etc. The tree is displayed in
+@code{*pgqa-query-tree-text*} buffer.
 
 @noindent
 In addition, the @code{pgqa-parse} function sets highlights some nodes
@@ -179,11 +180,6 @@ The (raw) query will be sent to the standard output.
 
 This section summarizes the subset of customization settings
 (@pxref{Customization}) that affect SQL query parsing.
-
-@noindent
-@code{pgqa-query-tree-buffer} contains name of the buffer that shows
-tree of the last successfully parsed query in machine-readable
-form. If the value is @code{nil}, the query tree is not displayed.
 
 @noindent
 @code{pgqa-query-tree-print-region} tells whether the machine-readable

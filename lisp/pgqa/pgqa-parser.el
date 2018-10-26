@@ -445,6 +445,10 @@ characters."
 (defvar-local pgqa-query-tree nil
   "Tree of the last successfully parsed query.")
 
+(defvar pgqa-query-tree-buffer "*pgqa-query-tree-text*"
+  "Name of buffer to which `pgqa-parse' function writes textual form of the
+query tree.")
+
 (defvar-local pgqa-parse-error nil
   "Has the last parsing ended up with an error?")
 
@@ -1774,7 +1778,6 @@ it's replaced."
 
   ;; Show the query tree if needed and possible.
   (when (and (null noninteractive)
-	     pgqa-query-tree-buffer
 	     (equal major-mode 'pgqa-mode))
     (get-buffer-create pgqa-query-tree-buffer)
 
