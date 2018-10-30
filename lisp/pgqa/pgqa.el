@@ -21,6 +21,7 @@
 ;(require 'wisent)
 (require 'pgqa-node)
 (require 'pgqa-parser)
+(require 'pgqa-analyze)
 
 (defgroup pgqa nil
   "PGQA mode user settings."
@@ -707,7 +708,7 @@ batch mode"))
 
   (let ((state))
     (pgqa-check-customizations)
-    (pgqa-parse)
+    (pgqa-parse t)
     (setq state (pgqa-deparse-batch))
     (princ (oref state result))))
 
