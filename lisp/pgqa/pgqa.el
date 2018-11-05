@@ -27,6 +27,9 @@
   "PGQA mode user settings."
   :group 'programming-group)
 
+(defvar pgqa-log-buffer "*pgqa-log*"
+  "Name of buffer to which PGQA writes problems it found in SQL queries.")
+
 (defcustom pgqa-multiline-query t
   "If non-nil, query will be deparsed in structured format that spans multiple
 lines."

@@ -142,12 +142,11 @@ of the query by setting their @code{font-lock-face} text property,
 @pxref{Parsing Customization}.
 
 @noindent
-The parsing is followed by query analysis. At this stage PGQA tries to
-identify problems which parser could not notice, but which would cause
-errors if the query was sent to the database server. These problems
-appear in the @code{*pgqa-analyze-log*} buffer. Each error / warning
-message appears there as a hyper-link so you can navigate to the
-related part of the query by clicking on the message text.
+Problems that PGQA finds in the query during parsing (or during
+subsequent analysis) appear in the @code{*pgqa-log*} buffer. Each
+error / warning message appears there as a hyper-link so you can
+navigate to the related part of the query by clicking on the message
+text.
 
 @noindent
 If you only want to parse part of the buffer (the current buffer may

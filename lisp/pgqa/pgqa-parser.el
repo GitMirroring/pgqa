@@ -1745,10 +1745,14 @@ whichever is available."
 
 ;; Move point to the symbol that caused the error.
 (defun pgqa-parse-message (msg &rest args)
-  (let ((positions (nth 2 wisent-input)))
+  (let ((positions (nth 2 wisent-input))
+	(problem))
+    (print wisent-input)
     (if (= (length wisent-input) 1)
 	(if (eq (car wisent-input) wisent-eoi-term)
-	    (user-error "Unexpected end of input")
+	    (progn
+	      (setq positions (list (1- (elt pgqa-last-region 1))))
+	      (setq msg "Unexpected end of input"))
 	  ;; This should not happen.
 	  (error "Unrecognized parser state")))
     (goto-char (elt positions 0))
@@ -1761,8 +1765,12 @@ whichever is available."
 		      (symbol-name sym)
 		      (format "'%s'" op) msg))))
      pgqa-terminal-hash)
+    (setq problem (make-instance
+		   'pgqa-problem
+		   :message msg
+		   :location positions))
 
-    (user-error "%s" msg))
+    (pgqa-show-problems (list problem) (current-buffer)))
 )
 
 (defun pgqa-parse (&optional text-only)
@@ -1799,87 +1807,14 @@ it's replaced."
 	  (insert (oref state result))))))
 
   (let ((context)
-	(problems)
-	(nproblems)
-	(query-buf (current-buffer)))
+	(problems))
     ;; Perform query analysis.
     (setq context (make-instance 'pgqa-analyze-context))
     (pgqa-node-walk pgqa-query-tree 'pgqa-analyze-node context)
     (setq problems (oref context problems))
     (setq nproblems (length problems))
 
-    ;; Make sure that the output buffer exists.
-    (setq pgqa-analyze-buffer (get-buffer-create pgqa-analyze-buffer))
-
-    ;; Display the errors / warnings.
-    (with-current-buffer pgqa-analyze-buffer
-      (atomic-change-group
-	(setq buffer-read-only nil)
-	(erase-buffer)
-	(if (> nproblems 0)
-	    (progn
-	      (let ((button)
-		    (pos)
-		    (i 0))
-		(dolist (p (oref context problems))
-		  ;; Separate the message from the previous one.
-		  (if (> i 0)
-		      (insert "\n"))
-
-		  (setq pos (point))
-		  (insert (format "%s\n" (oref p message)))
-
-		  (when (null noninteractive)
-		    ;; Create a text button so that user can navigate to the
-		    ;; related node by clicking on the problem text.
-		    (setq button
-			  (make-text-button pos (1- (point))))
-
-		    ;; Set the location of the problem is available to the
-		    ;; action function(s).
-		    (button-put button 'node (oref p node))
-		    (button-put button 'query-buffer query-buf)
-		    ;; Mouse click should also lead to the problem location.
-		    (button-put button 'follow-link t)
-
-		    (button-put button 'action
-				(lambda (button)
-				  (let* ((node (button-get button 'node))
-					 (region (oref node region))
-					 (buf (button-get button
-							  'query-buffer)))
-				    ;; Point at the problem location.
-				    (with-current-buffer buf
-				      (switch-to-buffer-other-window
-				       (current-buffer))
-				      (goto-char (elt region 0)))
-				    )
-				  )
-				)
-		    )
-
-		  ;; Get ready for the next message.
-		  (setq pos (point))
-		  (setq i (1+ i)))
-		)
-	      ;; Let user see the buffer.
-	      (switch-to-buffer-other-window (current-buffer)))
-	  (insert "No problems found"))
-	;; Mark the buffer read-only so that user does not mess it up when
-	;; hitting ENTER to navigate to the error locations.
-	(setq buffer-read-only t))
-      )
-
-    ;; Do not let the processing continue, for whatever reason the function is
-    ;; called.
-    ;;
-    ;; Actually not all problems identified during the analysis break query
-    ;; formatting, however if we proceeded, then the links to the query text
-    ;; would become invalid.
-    (if (> nproblems  0)
-	;; XXX In the batch mode, print out the contents of
-	;; pgqa-analyze-buffer to standard output.
-	(user-error "%d problem(s) found in the query" nproblems)))
+    (pgqa-show-problems problems (current-buffer)))
 )
 
 ;; text-only tells that no markers, faces, etc. should be added to the query.

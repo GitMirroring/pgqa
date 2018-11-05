@@ -15,19 +15,15 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
-(defvar pgqa-analyze-buffer "*pgqa-analyze-log*"
-  "Name of buffer to which `pgqa-analyze-query' function writes textual form
-of the query tree.")
-
 (defclass pgqa-problem ()
   (
    (message
     :initarg :message
     "Message that user should see")
 
-   (node
-    :initarg :node
-    "Node the problem was found in")
+   (location
+    :initarg :location
+    "Integer (marker) position the problem was found at, or a vector containing both start and end position.")
    )
 
   "A problem identified during query analysis."
@@ -43,6 +39,91 @@ of the query tree.")
    )
 
   "Information passed across query tree nodes during analysis."
+  )
+
+(defun pgqa-show-problems (problems buffer)
+  "Show problems in the appropriate buffer."
+
+  ;; Make sure that the output buffer exists.
+  (setq pgqa-log-buffer (get-buffer-create pgqa-log-buffer))
+
+  ;; Display the errors / warnings.
+  (with-current-buffer pgqa-log-buffer
+    (atomic-change-group
+      (setq buffer-read-only nil)
+      (erase-buffer)
+      (if (car problems)
+	  (progn
+	    (let ((button)
+		  (pos)
+		  (i 0))
+	      (dolist (p problems)
+		;; Separate the message from the previous one.
+		(if (> i 0)
+		    (insert "\n"))
+
+		(setq pos (point))
+		(insert (format "%s\n" (oref p message)))
+
+		(when (null noninteractive)
+		  ;; Create a text button so that user can navigate to the
+		  ;; related node by clicking on the problem text.
+		  (setq button
+			(make-text-button pos (1- (point))))
+
+		  ;; Set the location of the problem is available to the
+		  ;; action function(s).
+		  (button-put button 'err-loc (oref p location))
+		  (button-put button 'query-buffer buffer)
+		  ;; Mouse click should also lead to the problem location.
+		  (button-put button 'follow-link t)
+
+		  (button-put button 'action
+			      (lambda (button)
+				(let* ((loc (button-get button 'err-loc))
+				       (buf (button-get button
+							'query-buffer)))
+				  ;; Point at the problem location.
+				  (with-current-buffer buf
+				    (switch-to-buffer-other-window
+				     (current-buffer))
+
+				    (if (sequencep loc)
+					;; Both start and end position is
+					;; known.
+					(goto-char (elt loc 0))
+				      ;; Only the start position is known.
+				      (goto-char loc))
+				    )
+				  )
+				)
+			      )
+		  )
+
+		;; Get ready for the next message.
+		(setq pos (point))
+		(setq i (1+ i)))
+	      )
+	    ;; Let user see the buffer.
+	    (switch-to-buffer-other-window (current-buffer)))
+	(insert "No problems found"))
+      ;; Mark the buffer read-only so that user does not mess it up when
+      ;; hitting ENTER to navigate to the error locations.
+      (setq buffer-read-only t))
+    )
+
+    (when (car problems)
+      ;; Do not let the processing continue, for whatever reason the function
+      ;; is called. This must happen outside atomic-change-group so that the
+      ;; pgqa-log-buffer setup is not undone.
+      ;;
+      ;; Actually not all problems identified during the analysis break
+      ;; query formatting, however if we proceeded, then the links to
+      ;; the query text would become invalid.
+      ;;
+      ;; XXX In the batch mode, print out the contents of
+      ;; pgqa-log-buffer to standard output.
+      (user-error "%d problem(s) found in the query" (length problems)))
   )
 
 (defmethod pgqa-analyze-node ((node pgqa-node) context)
@@ -65,7 +146,7 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 	  (push
 	   (make-instance 'pgqa-problem
 			  :message "Subquery must have an alizs"
-			  :node node)
+			  :location node)
 	   out-list))
       (let ((alias (oref node alias)))
 	(when (slot-boundp alias 'cols)
@@ -104,7 +185,7 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 		      (format
 		       "Subquery has %d columns available but %d columns specified in the alias"
 		       ncols-query ncols-alias)
-		      :node alias)
+		      :location (oref alias region))
 		     out-list))
 		)
 	      )
