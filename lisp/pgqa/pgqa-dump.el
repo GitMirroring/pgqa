@@ -440,9 +440,9 @@ indented."
 	(let ((tt (oref node target-table))
 	      (te (oref node target-expr)))
 	  (pgqa-deparse-top-keyword state "UPDATE" t)
-	  (pgqa-dump tt state indent-clause context)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
+	  (pgqa-dump tt state indent-clause context)
 	  (pgqa-deparse-top-keyword state "SET" nil)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
