@@ -91,7 +91,18 @@
 				    (if (sequencep loc)
 					;; Both start and end position is
 					;; known.
-					(goto-char (elt loc 0))
+					(progn
+					  (goto-char (elt loc 0))
+					  (push-mark)
+					  ;; Mark the problem location.
+					  (activate-mark)
+					  (goto-char (elt loc 1))
+					  ;; Wait a little bit before
+					  ;; deactivating the mark.
+					  (run-at-time ".5 sec" nil
+						       (lambda ()
+							 (goto-char (mark))
+							 (pop-mark))))
 				      ;; Only the start position is known.
 				      (goto-char loc))
 				    )
