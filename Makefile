@@ -15,6 +15,8 @@
 # You should have received a copy of the GNU General Public License qalong
 # with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
+VERSION = 0.1
+
 EMACSLOADPATH = :./lisp/pgqa/
 INPUT_DIR = ./test/input/
 OUTPUT_DIR = ./test/output/
@@ -53,5 +55,12 @@ $(CHECK_DIR)/$$TEST_NAME.out || exit; \
 $(CHECK_DIR)/$$TEST_NAME.sql || exit; \
 	done
 
+.PHONY: dist
+dist:
+	rm -rf dist
+	mkdir dist
+	cp -r lisp/pgqa dist/pgqa-$(VERSION)
+	cd dist && tar -H gnu -cf pgqa-$(VERSION).tar pgqa-$(VERSION)
+
 clean:
-	rm -rf $(OUTPUT_DIR)
+	rm -rf $(OUTPUT_DIR) dist

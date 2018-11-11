@@ -319,7 +319,12 @@ of the last processed query respectively.")
   "`pgqq-mode' face used to highlight SQL string insertions."
   :group 'pgqa)
 
+;;;###autoload
+(add-to-list 'auto-mode-alist (cons "\\.sql\\'" 'pgqa-mode))
+
 ;; TODO Make sure the funcion can also turn the mode off.
+
+;;;###autoload
 (define-derived-mode pgqa-mode
   prog-mode
   "PGQA"
@@ -409,6 +414,7 @@ dialect and concepts of query processing that PostgreSQL uses."
     ;; Update pgqa-last-region.
     (setq pgqa-last-region (list m-start m-end))))
 
+;;;###autoload
 (defun pgqa-format-query (&optional indent)
  "Format SQL query that the current buffer contains. If region is active,
 only the selected part of the buffer is processed.

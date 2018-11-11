@@ -73,18 +73,48 @@ the query tree and to modify it.
 First, make sure you have GNU Emacs 25 or later installed.
 
 @noindent
-Second, copy the pgqa directory to the directory you usually install Elisp
-packages into, typically @file{~/.emacs.d/lisp/pgqa/"}.
+Then download the latest version of PGQA from
+@uref{http://www.melesmeles.cz/pgqa} and use @kbd{M-x
+package-install-file} sequence to install it. That is, press @key{ESC}
+followed by @key{x}, type @code{package-install-file} command name,
+press @key{RET} and enter path to the PGQA package.
 
 @noindent
-Then add the following lines to the init file of GNU Emacs (adjust
-@var{load-path} value if you decided to installed the package to a different
-directory):
+Once you open a file having @file{sql} suffix, major mode of the
+containing buffer should automatically become the PGQA mode. If the
+file has different suffix, you can use @kbd{M-x pgqa-mode} sequence to
+activate the mode.  Once the mode has been activated, "PGQA" string
+should appear in the mode line.
+
+@section Installation for Developers
+@noindent
+If you want to hack PGQA, you'll probably prefer the following
+installation procedure:
+
+@enumerate
+@item
+Clone the @url{https://savannah.nongnu.org/git/?group=pgqa, git
+repository, Git repository}
+
+@item
+To ensure that the code gets loaded, add the repository directory to
+the value of @env{EMACSLOADPATH}. For example, run the following
+command (and add it to your @file{.bashrc} file so that you don't have
+to run it in next time again):
+
+@example
+export EMACSLOADPATH=:~/repos/pgqa/
+@end example
+
+@noindent
+(The initial colon ensures that the existing value of @var{load-path}
+variable is not discarded.)
+
+@item
+Then add the following lines to the init file of GNU Emacs
+(@file{.gnu-emacs} in your home directory):
 
 @lisp
-;; Make GNU Emacs aware of PGQA mode.
-(add-to-list 'load-path "~/.emacs.d/lisp/pgqa/")
-
 ;; Enable autoloading of the PGQA mode.
 (autoload 'pgqa-mode "pgqa" "PGQA major mode function." t)
 
@@ -96,16 +126,9 @@ directory):
 (autoload 'pgqa-format-query "pgqa" "Format SQL query." t)
 @end lisp
 
-@noindent
-Finally restart the GNU Emacs editor. Once you open a file having @file{sql}
-suffix, major mode of the containing buffer should automatically become the
-PGQA mode.  If the file has different suffix, or if you don't want to modify
-@var{auto-mode-alist}, you can use @kbd{M-x pgqa-mode} command to activate the
-mode.
-
-@noindent
-Once the mode has been activated, "PGQA" string should appear in the mode
-line.
+@item
+Finally restart the GNU Emacs editor.
+@end enumerate
 
 @node           Customization
 @chapter        Customization
@@ -163,17 +186,12 @@ again before the next run of @code{pgqa-parse}.
 @node Batch Mode Parsing, Parsing Customization,, Query Parsing
 @section Batch Mode
 
-PGQA can parse query in batch mode. To ensure that the code gets
-loaded, add the containing directory to the value of
-@env{EMACSLOADPATH}. For example (the initial colon ensures that the
-existing value of @var{load-path} variable is not discarded):
-
-@example
-export EMACSLOADPATH=:~/.emacs.d/lisp/pgqa/
-@end example
+PGQA can parse query in batch mode. This requires @env{EMACSLOADPATH}
+environment variable to be adjusted as described in @pxref{Getting Started}.
 
 @noindent
-Then run GNU Emacs this way (query.sql is the file containing your SQL query):
+To get file parsed in batch mode, run GNU Emacs this way (query.sql is
+the file containing your SQL query):
 
 @example
 emacs -batch --insert query.sql -l pgqa.el -f pgqa-parse-query-batch
@@ -269,7 +287,7 @@ key sequence is automatically bound to the command.
 
 PGQA can be used to format queries in batch mode. This requires
 @env{EMACSLOADPATH} environment variable to be adjusted as described
-in @pxref{Batch Mode Parsing}.
+in @pxref{Getting Started}.
 
 @noindent
 In order to get a query formatted, run GNU Emacs this way (query.sql
