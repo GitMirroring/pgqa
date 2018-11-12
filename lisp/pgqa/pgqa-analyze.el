@@ -15,6 +15,8 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
+(require 'pgqa-node)
+
 (defclass pgqa-problem ()
   (
    (message

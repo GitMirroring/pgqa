@@ -15,6 +15,11 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
+;; TODO Make byte-compile work. Even after some code rearrangement (eventually
+;; reverted), which was necessary for the compiled code to generate the
+;; automaton, wisent failed to parse some queries. Can there be something
+;; wrong in the way the compiled code calls wisent-parse?
+
 (require 'semantic)
 (require 'semantic/lex)
 (require 'semantic/wisent/comp)

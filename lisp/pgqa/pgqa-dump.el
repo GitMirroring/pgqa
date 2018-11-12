@@ -17,6 +17,140 @@
 
 (require 'eieio)
 
+(require 'pgqa-node)
+
+(defcustom pgqa-multiline-query t
+  "If non-nil, query will be deparsed in structured format that spans multiple
+lines."
+  :type 'boolean
+)
+
+(defcustom pgqa-multiline-join t
+  "If non-nil, the JOIN operator (including the INNER, LEFT, etc. predicate)
+will always start on a new line.
+
+Can only be set if `pgqa-multiline-query' variable is set."
+  :type 'boolean
+)
+
+(defcustom pgqa-join-newline t
+  "If non-nil, the tables joined (i.e. not only the JOIN operator) start on a
+new line.
+
+If either side of the join requires parentheses (i.e. it's a sub-query or a
+join), it starts on a new line regardless this setting.
+
+Can only be set if `pgqa-multiline-join' variable is set."
+  :type 'boolean
+)
+
+(defcustom pgqa-clause-newline nil
+  "If non-nil, each query clause starts on a new line
+
+Can only be set if `pgqa-multiline-query' variable is set."
+  :type 'boolean
+)
+
+(defcustom pgqa-clause-item-newline nil
+  "If non-nil, each item of query clause starts on a new line
+
+If the item requires parentheses (i.e. it's a sub-query or a join), this
+setting is always considered t.
+
+Can only be set if `pgqa-clause-newline' variable is set."
+  :type 'boolean
+)
+
+(defcustom pgqa-multiline-operator nil
+  "If non-nil, operators will be deparsed in a structured way.
+
+Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
+variables are set."
+  :type 'boolean
+)
+
+(defcustom pgqa-multiline-case nil
+  "If non-nil, each branch of the CASE expression will start on a new line.
+
+Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
+variables are set."
+  :type 'boolean
+)
+
+(defcustom pgqa-multiline-case-branch nil
+  "If non-nil, THEN keyword of the CASE expression will start on a new line.
+
+Can only be set if `pgqa-multiline-case'is set."
+  :type 'boolean
+)
+
+(defcustom pgqa-clause-keyword-right nil
+  "If non-nil, the clause keyword (SELECT, FROM, WHERE, etc.) will be right
+aligned
+
+Can only be set if `pgqa-multiline-query' is set."
+  :type 'boolean)
+
+(defcustom pgqa-print-as t
+  "If non-nil, expression alias is denoted by the AS keyword."
+
+  :type 'boolean)
+
+;; TODO Rename so that it's formatting-specific.
+(defun pgqa-check-customizations ()
+  "Throw `user-error' if value of any custom variable is illegal."
+
+  (if pgqa-multiline-join
+      (if (null pgqa-multiline-query)
+	  (user-error "`pgqa-multiline-join' requires
+`pgqa-multiline-query'")))
+
+  (if pgqa-join-newline
+      (if (null pgqa-multiline-join)
+	  (user-error "`pgqa-join-newline' requires `pgqa-multiline-join'")))
+
+  (if pgqa-multiline-case-branch
+      (if (null pgqa-multiline-case)
+	  (user-error "`pgqa-multiline-case-branch' requires `pgqa-multiline-case'")))
+
+  (if pgqa-multiline-operator
+      ;; If the JOIN keyword or the THEN keyword of the CASE expression
+      ;; followed an operator expression in the ON clause which is printed out
+      ;; in the multiline form, it would become incorrectly indented.
+      ;;
+      ;; XXX pgqa-multiline-query is redundant here now, but I'm not sure if
+      ;; this dependency should be removed. If pgqa-multiline-join became
+      ;; unnecessary for pgqa-multiline-operator someday, pgqa-multiline-query
+      ;; would have to be added again.
+      (if (or (null pgqa-multiline-query) (null pgqa-multiline-join)
+	      (null pgqa-multiline-case-branch))
+	  (user-error "`pgqa-multiline-operator' requires all `pgqa-multiline-query' and `pgqa-multiline-join' and `pgqa-multiline-case-branch'")))
+
+  (if pgqa-multiline-case
+      ;; If the JOIN keyword followed a CASE expression in the ON clausewhich
+      ;; is printed out in the multiline form, it would become incorrectly
+      ;; indented.
+      ;;
+      ;; XXX Likewise, pgqa-multiline-query is redundant here.
+      (if (or (null pgqa-multiline-query) (null pgqa-multiline-join))
+	  (user-error "`pgqa-multiline-case' requires both `pgqa-multiline-query' and `pgqa-multiline-join'")))
+
+  (if pgqa-clause-newline
+      (if (null pgqa-multiline-query)
+	  (user-error "`pgqa-clause-newline' requires
+`pgqa-multiline-query'")))
+
+  (if pgqa-clause-item-newline
+      (if (null pgqa-clause-newline)
+	  (user-error "`pgqa-clause-item-newline' requires
+`pgqa-clause-newline'")))
+
+  (if pgqa-clause-keyword-right
+      (if (null pgqa-multiline-query)
+	  (user-error "`pgqa-clause-keyword-right' requires
+`pgqa-multiline-query'")))
+)
+
 ;; If buffer-pos is maintained, use the following functions to adjust the
 ;; start and end position of the node.
 (defun pgqa-dump-start (node state)
@@ -99,7 +233,7 @@
 
     (if (null omit)
 	(if (eq (eieio-object-class node) 'pgqa-query)
-	    (pgqa-dump-subquery node state indent)
+	    (pgqa-dump-subquery node state indent context)
 	  (pgqa-dump node state indent context)))
     )
   )
@@ -579,7 +713,7 @@ indented."
 
 	      (if fe-query
 		  (pgqa-dump-subquery (car (oref item args))
-					     state indent-clause)
+					     state indent-clause context)
 		(pgqa-dump-maybe-insertion item state indent-clause context))
 
               (if parens
@@ -670,7 +804,7 @@ indented."
 	(setq fe-query (pgqa-get-from-list-suquery arg))
 
 	(if fe-query
-	    (pgqa-dump-subquery fe-query state indent)
+	    (pgqa-dump-subquery fe-query state indent context)
 	  (pgqa-dump arg state indent context))
 
 	(if parens
@@ -720,7 +854,7 @@ indented."
 	    (setq fe-query (pgqa-get-from-list-suquery arg))
 
 	    (if fe-query
-		(pgqa-dump-subquery fe-query state indent)
+		(pgqa-dump-subquery fe-query state indent context)
 	      (pgqa-dump arg state indent context))
 
 	    (if parens
@@ -744,7 +878,7 @@ indented."
 ;;
 ;; TODO Consider custom variable that controls whether parentheses are on the
 ;; same lines the query starts and ends respectively.
-(defun pgqa-dump-subquery (query state indent)
+(defun pgqa-dump-subquery (query state indent context)
   (let ((state-loc state))
     (if pgqa-multiline-query
 	;; Use a separate state to print out query.

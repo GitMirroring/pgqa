@@ -17,7 +17,13 @@
 
 ;; This module prints the query tree in machine readable format.
 
-(require 'subr-x)
+(eval-when-compile
+  (require 'subr-x))
+
+(require 'pgqa-node)
+
+(defcustom pgqa-query-tree-print-region t
+  "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
 
 ;; Metadata to control printing out the internal representation of a query
 ;; tree node.
@@ -65,8 +71,8 @@ representation.")
 (defun pgqa-node-to-lisp-start (node indent)
   "Turn the query tree node into the initial part of lisp-like expression."
 
-  (let ((result)
-	(region "")
+  (let ((region "")
+	(node-name)
 	(indent-str (pgqa-lisp-indent-string indent)))
     (setq node-name (symbol-name (eieio-object-class-name node)))
     ;; The class name w/o the leading "pgqa-" part seems to be an useful node
@@ -75,12 +81,12 @@ representation.")
 
     (if pgqa-query-tree-print-region
 	(setq region (format " %s" (oref node region))))
-    (setq result (format "%s(%s%s\n" indent-str node-name region))))
+    (format "%s(%s%s\n" indent-str node-name region)))
 
 (defun pgqa-node-to-lisp-end (node indent)
   "Turn the query tree node slot into the final part of lisp-like expression."
 
-  (setq result (format "%s)\n" (pgqa-lisp-indent-string (1+ indent)))))
+  (format "%s)\n" (pgqa-lisp-indent-string (1+ indent))))
 
 ;; Subroutine for the macros below.
 (defun pgqa-slot-to-lisp-common (node state slot-name indent)

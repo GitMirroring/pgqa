@@ -19,9 +19,13 @@
 (require 'seq)
 (require 'semantic)
 ;(require 'wisent)
+(require 'pgqa-dump)
 (require 'pgqa-node)
 (require 'pgqa-parser)
 (require 'pgqa-analyze)
+;; pgqa-dump-raw contains macros.
+(eval-when-compile
+  (require 'pgqa-dump-raw))
 
 (defgroup pgqa nil
   "PGQA mode user settings."
@@ -30,137 +34,8 @@
 (defvar pgqa-log-buffer "*pgqa-log*"
   "Name of buffer to which PGQA writes problems it found in SQL queries.")
 
-(defcustom pgqa-multiline-query t
-  "If non-nil, query will be deparsed in structured format that spans multiple
-lines."
-  :type 'boolean
-)
-
-(defcustom pgqa-multiline-join t
-  "If non-nil, the JOIN operator (including the INNER, LEFT, etc. predicate)
-will always start on a new line.
-
-Can only be set if `pgqa-multiline-query' variable is set."
-  :type 'boolean
-)
-
-(defcustom pgqa-join-newline t
-  "If non-nil, the tables joined (i.e. not only the JOIN operator) start on a
-new line.
-
-If either side of the join requires parentheses (i.e. it's a sub-query or a
-join), it starts on a new line regardless this setting.
-
-Can only be set if `pgqa-multiline-join' variable is set."
-  :type 'boolean
-)
-
-(defcustom pgqa-clause-newline nil
-  "If non-nil, each query clause starts on a new line
-
-Can only be set if `pgqa-multiline-query' variable is set."
-  :type 'boolean
-)
-
-(defcustom pgqa-clause-item-newline nil
-  "If non-nil, each item of query clause starts on a new line
-
-If the item requires parentheses (i.e. it's a sub-query or a join), this
-setting is always considered t.
-
-Can only be set if `pgqa-clause-newline' variable is set."
-  :type 'boolean
-)
-
-(defcustom pgqa-multiline-operator nil
-  "If non-nil, operators will be deparsed in a structured way.
-
-Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
-variables are set."
-  :type 'boolean
-)
-
-(defcustom pgqa-multiline-case nil
-  "If non-nil, each branch of the CASE expression will start on a new line.
-
-Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
-variables are set."
-  :type 'boolean
-)
-
-(defcustom pgqa-multiline-case-branch nil
-  "If non-nil, THEN keyword of the CASE expression will start on a new line.
-
-Can only be set if `pgqa-multiline-case'is set."
-  :type 'boolean
-)
-
-(defcustom pgqa-clause-keyword-right nil
-  "If non-nil, the clause keyword (SELECT, FROM, WHERE, etc.) will be right
-aligned
-
-Can only be set if `pgqa-multiline-query' is set."
-  :type 'boolean)
-
-(defcustom pgqa-print-as t
-  "If non-nil, expression alias is denoted by the AS keyword."
-
-  :type 'boolean)
-
-;; TODO Rename so that it's formatting-specific.
-(defun pgqa-check-customizations ()
-  "Throw `user-error' if value of any custom variable is illegal."
-
-  (if pgqa-multiline-join
-      (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-multiline-join' requires
-`pgqa-multiline-query'")))
-
-  (if pgqa-join-newline
-      (if (null pgqa-multiline-join)
-	  (user-error "`pgqa-join-newline' requires `pgqa-multiline-join'")))
-
-  (if pgqa-multiline-case-branch
-      (if (null pgqa-multiline-case)
-	  (user-error "`pgqa-multiline-case-branch' requires `pgqa-multiline-case'")))
-
-  (if pgqa-multiline-operator
-      ;; If the JOIN keyword or the THEN keyword of the CASE expression
-      ;; followed an operator expression in the ON clause which is printed out
-      ;; in the multiline form, it would become incorrectly indented.
-      ;;
-      ;; XXX pgqa-multiline-query is redundant here now, but I'm not sure if
-      ;; this dependency should be removed. If pgqa-multiline-join became
-      ;; unnecessary for pgqa-multiline-operator someday, pgqa-multiline-query
-      ;; would have to be added again.
-      (if (or (null pgqa-multiline-query) (null pgqa-multiline-join)
-	      (null pgqa-multiline-case-branch))
-	  (user-error "`pgqa-multiline-operator' requires all `pgqa-multiline-query' and `pgqa-multiline-join' and `pgqa-multiline-case-branch'")))
-
-  (if pgqa-multiline-case
-      ;; If the JOIN keyword followed a CASE expression in the ON clausewhich
-      ;; is printed out in the multiline form, it would become incorrectly
-      ;; indented.
-      ;;
-      ;; XXX Likewise, pgqa-multiline-query is redundant here.
-      (if (or (null pgqa-multiline-query) (null pgqa-multiline-join))
-	  (user-error "`pgqa-multiline-case' requires both `pgqa-multiline-query' and `pgqa-multiline-join'")))
-
-  (if pgqa-clause-newline
-      (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-clause-newline' requires
-`pgqa-multiline-query'")))
-
-  (if pgqa-clause-item-newline
-      (if (null pgqa-clause-newline)
-	  (user-error "`pgqa-clause-item-newline' requires
-`pgqa-clause-newline'")))
-
-  (if pgqa-clause-keyword-right
-      (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-clause-keyword-right' requires
-`pgqa-multiline-query'")))
-)
+;; A list of `pgqa-query-string-insertion' instances.
+(defvar-local pgqa-sql-string-insertions nil)
 
 (defvar-local pgqa-last-region nil
   "A list of two markers, pointing at the start and the end of the source text
@@ -414,6 +289,9 @@ dialect and concepts of query processing that PostgreSQL uses."
     ;; Update pgqa-last-region.
     (setq pgqa-last-region (list m-start m-end))))
 
+;; Suppress compiler warning.
+(declare-function pgqa-check-customizations "pgqa-dump" ())
+
 ;;;###autoload
 (defun pgqa-format-query (&optional indent)
  "Format SQL query that the current buffer contains. If region is active,
@@ -493,17 +371,19 @@ batch mode"))
     (setq state (pgqa-deparse-batch))
     (princ (oref state result))))
 
-(defvar-local pgqa-sql-string-lexer-inited nil)
+;; define-lex will eventually define the function, however byte compiler
+;; complains if it's not defined earlier.
+(defun pgqa-sql-string-lexer (start end &optional depth length))
 
-;; A list of `pgqa-query-string-insertion' instances.
-(defvar-local pgqa-sql-string-insertions nil)
+(defvar-local pgqa-sql-string-lexer-inited nil)
 
 (defun pgqa-set-sql-string-insertion-face (insertions)
   "Add face to the existing SQL string insertions."
 
   (dolist (insertion insertions)
     (let ((m-start (oref insertion start))
-	  (m-end (oref insertion end)))
+	  (m-end (oref insertion end))
+	  (o))
       ;; Create an overlay that ensures highlighting of the insertion and make
       ;; the insertion object aware of it for cleanup purposes.
       ;;
@@ -563,6 +443,8 @@ batch mode"))
 	 (search t)
 	 (insertions)
 	 (insertion)
+	 (node-start)
+	 (node-end)
 	 (region)
 	 (reg-start)
 	 (reg-end)
@@ -663,8 +545,7 @@ further."
   ;; The feature would be difficult to use without markers and overlays. See
   ;; text-only variable in query-deparse.
   (if (or (null (equal major-mode 'pgqa-mode)) noninteractive)
-      ("pgqa-stri1ng-to-query cannot be used outside pgqa-mode or
-      in batch mode."))
+      (error "pgqa-string-to-query cannot be used outside pgqa-mode or in batch mode."))
 
   ;; Cleane up the existing insertions, e.g. after having getting back to the
   ;; string via Undo.
@@ -1068,9 +949,6 @@ other parts of the query parts by SQL concatenation operator."
   "Name of buffer to which `pgqa-send-region' writes the server response."
 
   :type 'string)
-
-(defcustom pgqa-query-tree-print-region t
-  "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
 
 (defun pgqa-send-region (start end)
   "Send region to PostgreSQL server, connection to which is specified using
