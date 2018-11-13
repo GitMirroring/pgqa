@@ -1,0 +1,1 @@
+(define-package "pgqa" "VERSION" "Emacs mode to parse and analyze SQL queries.")

@@ -60,6 +60,9 @@ dist:
 	rm -rf dist
 	mkdir dist
 	cp -r lisp/pgqa dist/pgqa-$(VERSION)
+	cd dist/pgqa-$(VERSION) && rm -f *.elc && rm -f *~
+	cd dist && m4 -DVERSION=$(VERSION) pgqa-$(VERSION)/pgqa-pkg.el.in > \
+pgqa-$(VERSION)/pgqa-pkg.el && rm pgqa-$(VERSION)/pgqa-pkg.el.in
 	cd dist && tar -H gnu -cf pgqa-$(VERSION).tar pgqa-$(VERSION)
 
 clean:
