@@ -23,6 +23,7 @@
   "If non-nil, query will be deparsed in structured format that spans multiple
 lines."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-multiline-join t
@@ -31,6 +32,7 @@ will always start on a new line.
 
 Can only be set if `pgqa-multiline-query' variable is set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-join-newline t
@@ -42,6 +44,7 @@ join), it starts on a new line regardless this setting.
 
 Can only be set if `pgqa-multiline-join' variable is set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-clause-newline nil
@@ -49,6 +52,7 @@ Can only be set if `pgqa-multiline-join' variable is set."
 
 Can only be set if `pgqa-multiline-query' variable is set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-clause-item-newline nil
@@ -59,6 +63,7 @@ setting is always considered t.
 
 Can only be set if `pgqa-clause-newline' variable is set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-multiline-operator nil
@@ -67,6 +72,7 @@ Can only be set if `pgqa-clause-newline' variable is set."
 Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
 variables are set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-multiline-case nil
@@ -75,6 +81,7 @@ variables are set."
 Can only be set if both `pgqa-multiline-query' and `pgqa-multiline-join'
 variables are set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-multiline-case-branch nil
@@ -82,6 +89,7 @@ variables are set."
 
 Can only be set if `pgqa-multiline-case'is set."
   :type 'boolean
+  :group 'pgqa
 )
 
 (defcustom pgqa-clause-keyword-right nil
@@ -89,12 +97,14 @@ Can only be set if `pgqa-multiline-case'is set."
 aligned
 
 Can only be set if `pgqa-multiline-query' is set."
-  :type 'boolean)
+  :type 'boolean
+  :group 'pgqa)
 
 (defcustom pgqa-print-as t
   "If non-nil, expression alias is denoted by the AS keyword."
 
-  :type 'boolean)
+  :type 'boolean
+  :group 'pgqa)
 
 ;; TODO Rename so that it's formatting-specific.
 (defun pgqa-check-customizations ()
