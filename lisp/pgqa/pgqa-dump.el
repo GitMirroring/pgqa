@@ -226,7 +226,11 @@ Can only be set if `pgqa-multiline-query' is set."
       (when insertion
 	;; If multiple nodes belong to the same insertion, only print the
 	;; insertion string once.
-	(when (null insertion-prev)
+	(when (or (null insertion-prev)
+		  (null
+		   (string=
+		    (oref insertion-prev key)
+		    (oref insertion key))))
 	  (setq insertion-key (oref insertion key))
 
 	  ;; Insert the insertion. Do it in multiple steps so that line can be
