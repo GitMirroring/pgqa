@@ -908,9 +908,6 @@ other parts of the query parts by SQL concatenation operator."
 	;; reference, numeric literal and string literal.
 	(let ((cn (eieio-object-class-name node)))
 	  (when (or
-		 (and
-		  (eq cn 'pgqa-from-list-entry)
-		  (string= (oref node kind) "table"))
 		 (eq cn 'pgqa-obj)
 		 (eq cn 'pgqa-number)
 		 (eq cn 'pgqa-string))
