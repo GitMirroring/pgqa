@@ -112,8 +112,7 @@ Can only be set if `pgqa-multiline-query' is set."
 
   (if pgqa-multiline-join
       (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-multiline-join' requires
-`pgqa-multiline-query'")))
+	  (user-error "`pgqa-multiline-join' requires `pgqa-multiline-query'")))
 
   (if pgqa-join-newline
       (if (null pgqa-multiline-join)
@@ -147,18 +146,15 @@ Can only be set if `pgqa-multiline-query' is set."
 
   (if pgqa-clause-newline
       (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-clause-newline' requires
-`pgqa-multiline-query'")))
+	  (user-error "`pgqa-clause-newline' requires `pgqa-multiline-query'")))
 
   (if pgqa-clause-item-newline
       (if (null pgqa-clause-newline)
-	  (user-error "`pgqa-clause-item-newline' requires
-`pgqa-clause-newline'")))
+	  (user-error "`pgqa-clause-item-newline' requires `pgqa-clause-newline'")))
 
   (if pgqa-clause-keyword-right
       (if (null pgqa-multiline-query)
-	  (user-error "`pgqa-clause-keyword-right' requires
-`pgqa-multiline-query'")))
+	  (user-error "`pgqa-clause-keyword-right' requires `pgqa-multiline-query'")))
 )
 
 ;; If buffer-pos is maintained, use the following functions to adjust the
