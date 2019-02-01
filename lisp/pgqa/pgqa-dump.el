@@ -521,6 +521,9 @@ indented."
 	    (if (oref node target-expr)
 		(push "SELECT" top-clauses))
 
+	    (if (oref node into-expr)
+		(push "INTO" top-clauses))
+
 	    (if (oref node target-table)
 		(if (string= kind "UPDATE")
 		    (push "UPDATE" top-clauses)
@@ -569,7 +572,8 @@ indented."
       (setq indent-clause (oref state indent-top-expr)))
 
     (if (string= (oref node kind) "SELECT")
-	(let ((te (oref node target-expr)))
+	(let ((te (oref node target-expr))
+	      (ie (oref node into-expr)))
 	  (pgqa-deparse-top-keyword state "SELECT" t)
 
 	  ;; Enforce line break if necessary.
@@ -578,7 +582,13 @@ indented."
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
 
-	  (pgqa-dump te state indent-clause context)))
+	  (pgqa-dump te state indent-clause context)
+
+	  (when ie
+	    (pgqa-deparse-top-keyword state "INTO" nil)
+	    (if pgqa-clause-newline
+	      (pgqa-deparse-newline state indent-clause))
+	    (pgqa-dump ie state indent-clause context))))
 
     (if (string= (oref node kind) "UPDATE")
 	(let ((tt (oref node target-table))

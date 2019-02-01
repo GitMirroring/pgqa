@@ -173,6 +173,9 @@
    (kind :initarg :kind)
    (target-expr :initarg :target-expr
 		:initform nil)
+   ;; SELECT ... INTO ...
+   (into-expr :initarg :into-expr
+		:initform nil)
    (from-expr :initarg :from-expr
 	      :initform nil)
 
@@ -209,6 +212,8 @@
 
 (defun pgqa-copy-common-query-slots (dst src)
   (oset dst target-expr (oref src target-expr))
+  (if (oref src into-expr)
+      (oset dst into-expr (oref src into-expr)))
   (if (oref src from-expr)
       (oset dst from-expr (oref src from-expr)))
   (if (oref src group-by)
@@ -221,6 +226,9 @@
 (defmethod pgqa-node-walk ((node pgqa-query) walker context)
   (if (oref node target-expr)
       (pgqa-node-walk (oref node target-expr) walker context))
+
+  (if (oref node into-expr)
+      (pgqa-node-walk (oref node into-expr) walker context))
 
   (if (oref node target-table)
       (pgqa-node-walk (oref node target-table) walker context))
@@ -402,6 +410,17 @@
 	  )
 	)
     )
+  )
+
+;; Wrapper for "SELECT" and "INTO" clauses. Like above, this only helps to
+;; reduce the number of parser rules, and is flattened at some point.
+(defclass pgqa-select-into-part (pgqa-node)
+  (
+   ;; Instance of pgqa-target-list.
+   (select :initarg :select)
+
+   (into :initarg :into :initform nil)
+   )
   )
 
 (defclass pgqa-func-call (pgqa-node)

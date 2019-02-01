@@ -171,6 +171,9 @@ representation.")
   (pgqa-dump-raw-node node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state target-expr (1+ indent))
+  (if (oref node into-expr)
+      (pgqa-node-slot-to-lisp node state into-expr (1+ indent)))
+
   (if (oref node from-expr)
       (pgqa-node-slot-to-lisp node state from-expr (1+ indent)))
 

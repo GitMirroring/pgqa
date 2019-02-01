@@ -1067,51 +1067,31 @@ whichever is available."
 	      ((sql-object)
 	       (list $1))
 
-	      ((sql-object ?\( insert-col-list ?\) )
+	      ((sql-object ?\( col-list ?\) )
 	       (list $1 $3))
 	      )
 
-	     (insert-col-list
-	      ((insert-col-list-entry)
-	       (make-instance 'pgqa-node-list
-			      :args (list $1)
-			      :prec pgqa-precedence-comma
-			      :region (pgqa-get-region $region1 nil))
-	       )
-
-	      ((insert-col-list ?, insert-col-list-entry)
-	       (let* ((nl $1))
-		 (oset nl args (append (oref $1 args) (list $3)))
-		 (oset nl region (pgqa-union-regions nil nl nil $3))
-		 nl)
-	       )
-	      )
-
-	     (insert-col-list-entry
-	      ((SYMBOL)
-	       (make-instance 'pgqa-obj
-			      :args (list $1)
-			      :region (pgqa-get-region $region1 nil))))
-
 	     (select-query
-	      ((select-expr)
+	      ((select-into-part)
 	       (make-instance 'pgqa-query :kind "SELECT"
-			      ;; $1 should be instance of pgqa-expr, with
-			      ;; comma operator as the single arg.
-			      :target-expr (car (oref $1 args))
-			      :region (pgqa-get-region $region1 $1))
+			      ;; $1 is an instance of pgqa-select-into-part.
+			      :target-expr (oref $1 select)
+			      :into-expr (oref $1 into)
+			      :region (oref $1 region))
 	       )
 
-	      ((select-expr from-expr)
+	      ((select-into-part from-expr)
 	       (make-instance 'pgqa-query :kind "SELECT"
-			      :target-expr (car (oref $1 args))
+			      :target-expr (oref $1 select)
+			      :into-expr (oref $1 into)
 			      :from-expr $2
 			      :region (pgqa-union-regions nil $1 nil $2))
 	       )
 
-	      ((select-expr from-expr group-having-sort-part)
+	      ((select-into-part from-expr group-having-sort-part)
 	       (make-instance 'pgqa-query :kind "SELECT"
-			      :target-expr (car (oref $1 args))
+			      :target-expr (oref $1 select)
+			      :into-expr (oref $1 into)
 			      :from-expr $2
 			      :group-having-sort-part $3
 			      :region (pgqa-union-regions nil $1 nil $3))
@@ -1153,20 +1133,65 @@ whichever is available."
 	       )
 	      )
 
-	     (select-expr
-	      ((SELECT target-list)
-	       (let* ((tl $2)
-		      (args (oref tl :args))
-		      (last (nth (1- (length args)) args)))
-		 ;; Use pgqa-expr to transfer region info to the containing
-		 ;; node.
-		 (make-instance 'pgqa-expr
-				:args (list tl) ;; `tl' is pgqa-target-list
-						;; instance (comma).
+	     (select-into-part
+	      ((select-expr)
+	       (let* ((se $1)
+		      (node (car se))
+		      (region (nth 1 se)))
+		 (make-instance 'pgqa-select-into-part
+				:select node
+				:region region)
+		 )
+	       )
+
+	      ((select-expr INTO col-list)
+	       ;; TODO Teach analyzer to check that the lists are of equal
+	       ;; length (unless there's an asterisk), like we do for subquery
+	       ;; alias.
+	       (let* ((se1 $1)
+		      (node1 (car se1))
+		      (region1 (cdr se1))
+		      (node2 $3))
+		 (make-instance 'pgqa-select-into-part
+				:select node1
+				:into node2
 				:region (pgqa-union-regions
-					 $region1 nil nil last)))
+					 region1 nil nil node2))
+		 )
 	       )
 	      )
+
+	     (select-expr
+	      ((SELECT target-list)
+	       (list
+		;; pgqa-target-list instance.
+		$2
+		;; Region corresponding to the whole rule.
+		(pgqa-union-regions $region1 nil nil $2))
+	       )
+	      )
+
+	     (col-list
+	      ((col-list-entry)
+	       (make-instance 'pgqa-node-list
+			      :args (list $1)
+			      :prec pgqa-precedence-comma
+			      :region (pgqa-get-region $region1 nil))
+	       )
+
+	      ((col-list ?, col-list-entry)
+	       (let* ((nl $1))
+		 (oset nl args (append (oref $1 args) (list $3)))
+		 (oset nl region (pgqa-union-regions nil nl nil $3))
+		 nl)
+	       )
+	      )
+
+	     (col-list-entry
+	      ((SYMBOL)
+	       (make-instance 'pgqa-obj
+			      :args (list $1)
+			      :region (pgqa-get-region $region1 nil))))
 
 	     (update-expr
 	      ;; Since the table can have alias, let's accept from-list-entry
