@@ -22,6 +22,8 @@
                             precision
                             )
                           )
+                      :dims 0
+                      )
                     )
                 )
             :alias

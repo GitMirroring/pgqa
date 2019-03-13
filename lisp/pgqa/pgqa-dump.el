@@ -1041,6 +1041,14 @@ indented."
   (pgqa-dump-start node state)
   (dolist (i (oref node args))
     (pgqa-dump i state indent context))
+
+  (let ((i 0)
+	(dims (oref node dims)))
+    (while (< i dims)
+      (oset state next-space 0)
+      (pgqa-deparse-string state "[]" indent)
+      (setq i (1+ i)))
+    )
   (pgqa-dump-end node state))
 
 (defmethod pgqa-dump ((node pgqa-case) state indent context)

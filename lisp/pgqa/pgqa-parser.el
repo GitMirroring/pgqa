@@ -288,7 +288,7 @@ characters."
 
 ;; Like above, but only containing a single char.
 (defvar pgqa-char-terminals-non-grouped
-  '(?\; ?. ?, ?* ?+ ?- ?\) ?\( ))
+  '(?\; ?. ?, ?* ?+ ?- ?\) ?\( ?\[ ?\] ))
 
 ;; Create gramar rule for binary operator.
 ;;
@@ -1657,6 +1657,14 @@ whichever is available."
 
 	   '(
 	     (data-type
+	      ((data-type ?\[ ?\] )
+	       (let* ((orig $1)
+		      (reg (oref orig region)))
+		 (oset orig dims (1+ (oref orig dims)))
+		 (oset orig region (pgqa-union-regions nil $1 $region3 nil))
+		 orig)
+	       )
+
 	      ((sql-object)
 	       (make-instance 'pgqa-data-type
 			      :args (list $1)

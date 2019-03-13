@@ -283,7 +283,10 @@ representation.")
 (defmethod pgqa-dump-raw ((node pgqa-data-type) state indent)
   (pgqa-dump-raw-node node-start node state indent)
 
-  (pgqa-list-slot-to-lisp node state args (1+ indent)))
+  (pgqa-list-slot-to-lisp node state args (1+ indent))
+  (pgqa-simple-slot-to-lisp node state dims (1+ indent))
+
+  (pgqa-dump-raw-node node-end node state indent))
 
 (defmethod pgqa-dump-raw ((node pgqa-case) state indent)
   (pgqa-dump-raw-node node-start node state indent)

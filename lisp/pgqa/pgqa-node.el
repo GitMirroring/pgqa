@@ -492,6 +492,9 @@
    ;; components, each of which should be an instance of pgqa-obj. In most
    ;; cases it's a single-item list, but can have 2 items at least in one
    ;; special case ("double precision").
+
+   ;; Number of array dimensions. 0 if the data type is not an array.
+   (dims :initarg :dims :initform 0)
    )
   "Data type name.")
 
