@@ -597,6 +597,15 @@ indented."
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
 	  (pgqa-dump tt state indent-clause context)
+
+	  ;; Alias of FROM list entries are added by pgqa-dump method of
+	  ;; pgqa-from-expr class because they must appear outside parentheses
+	  ;; that might enclose the FROM list entry (e.g. subquery). Since we
+	  ;; have a separate FROM list entry here, handle the alias
+	  ;; individually.
+	  (if (slot-boundp tt 'alias)
+	      (pgqa-dump (oref tt alias) state indent-clause context))
+
 	  (pgqa-deparse-top-keyword state "SET" nil)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
