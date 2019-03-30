@@ -261,10 +261,11 @@ dialect and concepts of query processing that PostgreSQL uses."
 	    (if (markerp m)
 		(setq m-end m)
 	      (setq m-end (make-marker))
-	      (set-marker m-end m)))
+	      (set-marker m-end m))
+
 	    (when pgqa-last-region
 	      (setq m (car (cdr pgqa-last-region)))
-	      (set-marker m nil))
+	      (set-marker m nil)))
 
 	    (deactivate-mark))
 
