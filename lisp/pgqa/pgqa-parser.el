@@ -1,3 +1,5 @@
+;; -*-no-byte-compile: t; -*-
+
 ;; Copyright (C) 2016 Antonin Houska
 ;;
 ;; This file is part of PGQA.
@@ -15,10 +17,15 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
-;; TODO Make byte-compile work. Even after some code rearrangement (eventually
-;; reverted), which was necessary for the compiled code to generate the
-;; automaton, wisent failed to parse some queries. Can there be something
-;; wrong in the way the compiled code calls wisent-parse?
+;; XXX Byte compilation is disabled above because wisent-compile-grammar needs
+;; the grammar at compile time (probably in order to compile the semantic
+;; actions of non-terminals), but it's quite hard to compose the grammar that
+;; early. If parser performance appears to be an issue, let's consider
+;; creating named functions for (some of) the semantic actions and have those
+;; byte-compiled. Besides that we might at least want to compile the functions
+;; that compose the grammar, but to achieve that we'd have to move them to a
+;; separate file. And these don't seem critical because PGQA calls them only
+;; during the first parsing in the emacs session.
 
 (require 'semantic)
 (require 'semantic/lex)
