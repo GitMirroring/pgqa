@@ -27,6 +27,8 @@
 (eval-when-compile
   (require 'pgqa-dump-raw))
 
+(require 'pgqa-node-api)
+
 (defgroup pgqa nil
   "PGQA mode user settings."
   :group 'programming-group)
@@ -50,7 +52,7 @@ of the last processed query respectively.")
 
 `trim' tells that leading whitespace should not be included in node regions."
 
-  (pgqa-node-walk query 'pgqa-setup-node-gui trim))
+  (pgqa-walk query 'pgqa-setup-node-gui trim))
 
 (defun pgqa-delete-query-gui ()
   "Make markers available for garbage collection."
@@ -63,11 +65,11 @@ of the last processed query respectively.")
 
 (defun pgqa-set-query-faces (query)
   "Add faces to query nodes."
-  (pgqa-node-walk query 'pgqa-set-node-face nil))
+  (pgqa-walk query 'pgqa-set-node-face nil))
 
 (defun pgqa-reset-query-faces (query)
   "Remove previously added faces from query nodes."
-  (pgqa-node-walk query 'pgqa-reset-node-face nil))
+  (pgqa-walk query 'pgqa-reset-node-face nil))
 
 ;; XXX Consider defcustom instead.
 (defvar pgqa-mode-prefix-key "\C-c")
@@ -349,12 +351,12 @@ batch mode"))
   (let ((state))
     (pgqa-parse)
     (setq state
-	  (make-instance 'pgqa-dump-raw-state
+	  (make-instance pgqa-dump-raw-state
 			 :node-start 'pgqa-node-to-lisp-start
 			 :node-end 'pgqa-node-to-lisp-end
 			 :result ""))
     (pgqa-dump-raw pgqa-query-tree state 0)
-    (princ (oref state result))))
+    (princ (nref state result))))
 
 (defun pgqa-format-query-batch ()
   "Read SQL query from the standard input, format it and write it to the
@@ -370,7 +372,7 @@ batch mode"))
     (pgqa-check-customizations)
     (pgqa-parse t)
     (setq state (pgqa-deparse-batch))
-    (princ (oref state result))))
+    (princ (nref state result))))
 
 ;; define-lex will eventually define the function, however byte compiler
 ;; complains if it's not defined earlier.
@@ -382,8 +384,8 @@ batch mode"))
   "Add face to the existing SQL string insertions."
 
   (dolist (insertion insertions)
-    (let ((m-start (oref insertion start))
-	  (m-end (oref insertion end))
+    (let ((m-start (nref insertion start))
+	  (m-end (nref insertion end))
 	  (o))
       ;; Create an overlay that ensures highlighting of the insertion and make
       ;; the insertion object aware of it for cleanup purposes.
@@ -398,7 +400,7 @@ batch mode"))
       ;; end of the insertion. Overlay seems to be the only means to ensure
       ;; that the added text also has the insertion face.
       (overlay-put o 'font-lock-face 'pgqa-sql-string-insertion-face)
-      (oset insertion overlay o))
+      (nset insertion overlay o))
     )
   )
 
@@ -406,10 +408,10 @@ batch mode"))
   "Remove face from the existing SQL string insertions."
 
   (dolist (insertion pgqa-sql-string-insertions)
-    (let ((m-start (oref insertion start))
-	  (m-end (oref insertion end))
+    (let ((m-start (nref insertion start))
+	  (m-end (nref insertion end))
 	  (o))
-      (setq o (oref insertion overlay))
+      (setq o (nref insertion overlay))
       (delete-overlay o))
     )
   )
@@ -422,8 +424,8 @@ batch mode"))
 
   ;; Make the markers available for garbage collection.
   (dolist (insertion pgqa-sql-string-insertions)
-    (let ((m-start (oref insertion start))
-	  (m-end (oref insertion end)))
+    (let ((m-start (nref insertion start))
+	  (m-end (nref insertion end)))
       (set-marker m-start nil)
       (set-marker m-end nil)))
 
@@ -453,9 +455,9 @@ batch mode"))
 	 (ins-end))
 
     ;; The node should not have the insertion assigned so far.
-    (cl-assert (null (oref node insertion)))
+    (cl-assert (null (nref node insertion)))
 
-    (setq region (oref node region))
+    (setq region (nref node region))
     (setq node-start (elt region 0))
     (setq node-end (elt region 1))
 
@@ -469,7 +471,7 @@ batch mode"))
       (if insertions
 	  (progn
 	    (setq insertion (car insertions))
-	    (setq ins-end (oref insertion end))
+	    (setq ins-end (nref insertion end))
 	    (if (< ins-end node-start)
 		;; This insertion cannot affect this node as well as any
 		;; following. Move to the next one and make the new list
@@ -484,11 +486,11 @@ batch mode"))
 	(setq search nil)))
 
     (when insertions
-      (setq ins-start (oref insertion start))
+      (setq ins-start (nref insertion start))
       ;; Assign the insertion to the node if the whole node is contained in
       ;; it.
       (if (and (>= node-start ins-start) (<= node-end ins-end))
-	  (oset node insertion insertion)))))
+	  (nset node insertion insertion)))))
 
 (defun pgqa-adjust-insertions (query)
   "Update start and end positions of insertions according to
@@ -506,7 +508,7 @@ batch mode"))
   "Update start and end posiiton of a single insertion according
   to just-formatted query."
 
-  (let ((cur (oref node insertion))
+  (let ((cur (nref node insertion))
 	(cur-start)
 	(cur-end)
 	(prev (elt context 0))
@@ -514,11 +516,11 @@ batch mode"))
 	(node-start)
 	(node-end))
     (when cur
-      (setq node-markers (oref node markers))
+      (setq node-markers (nref node markers))
       (setq node-start (elt node-markers 0))
       (setq node-end (elt node-markers 1))
-      (setq cur-start (oref cur start))
-      (setq cur-end (oref cur end))
+      (setq cur-start (nref cur start))
+      (setq cur-end (nref cur end))
       (if (and (null prev) (eq cur prev))
 	  ;; The same insertion as the previous node had. Only update the end
 	  ;; marker.
@@ -718,7 +720,7 @@ SQL string."
 	;; positions into markers (text replacement seems to break the
 	;; contained markers).
 	(pgqa-set-insertion-markers
-	 insertion (oref insertion start) (oref insertion end)))
+	 insertion (nref insertion start) (nref insertion end)))
 
       ;; Set face of the insertions.
       (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
@@ -732,11 +734,11 @@ SQL string."
 	(m-end))
     (setq m-start (make-marker))
     (set-marker m-start start)
-    (oset insertion start m-start)
+    (nset insertion start m-start)
 
     (setq m-end (make-marker))
     (set-marker m-end end)
-    (oset insertion end m-end)
+    (nset insertion end m-end)
 
     ;; User might want to edit the insertions before the query gets
     ;; parsed. The following settings should make it easier.
@@ -817,12 +819,12 @@ other parts of the query parts by SQL concatenation operator."
     (setq ins-node (car matched))
 
     ;; Make sure that no existing insertion overlaps with the new one.
-    (setq markers (oref ins-node markers))
+    (setq markers (nref ins-node markers))
     (setq node-start (elt markers 0))
     (setq node-end (elt markers 1))
     (dolist (insertion pgqa-sql-string-insertions)
-      (let ((ins-start (oref insertion start))
-	    (ins-end (oref insertion end)))
+      (let ((ins-start (nref insertion start))
+	    (ins-end (nref insertion end)))
 	(if (null
 	     (or
 	      (< node-end ins-start)
@@ -873,8 +875,8 @@ other parts of the query parts by SQL concatenation operator."
     ;; added to the correct position in the list.
     (setq pgqa-sql-string-insertions nil)
     (dolist (insertion insertions-reverse)
-      (let ((ins-end (oref insertion end))
-	    (ins-start-new (oref insertion-new start)))
+      (let ((ins-end (nref insertion end))
+	    (ins-start-new (nref insertion-new start)))
 	;; Given that ins-end is descending, the new insertion precedes the
 	;; existing one if it's at higher position.
 	(when (> ins-start-new ins-end)
@@ -888,7 +890,7 @@ other parts of the query parts by SQL concatenation operator."
     (when (null pushed)
       (when (> (length insertions-reverse) 0)
 	(setq insertion (car pgqa-sql-string-insertions))
-	(cl-assert (< (oref insertion-new end) (oref insertion start))))
+	(cl-assert (< (nref insertion-new end) (nref insertion start))))
 
       (push insertion-new pgqa-sql-string-insertions))
     )
@@ -900,14 +902,14 @@ other parts of the query parts by SQL concatenation operator."
   (let* ((reg-start (elt context 0))
 	 (reg-end (elt context 1))
 	 (output (elt context 2))
-	 (markers (oref node markers))
+	 (markers (nref node markers))
 	 (node-start (elt markers 0))
 	 (node-end (elt markers 1)))
     ;; Does the node fit into the region?
     (if (and (>= node-start reg-start) (<= node-end reg-end))
 	;; Currently we create insertion for table name, column
 	;; reference, numeric literal and string literal.
-	(let ((cn (eieio-object-class-name node)))
+	(let ((cn (pgqa-object-class-name node)))
 	  (when (or
 		 (eq cn 'pgqa-obj)
 		 (eq cn 'pgqa-number)

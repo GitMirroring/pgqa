@@ -15,33 +15,7 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
-(require 'pgqa-node)
-
-(defclass pgqa-problem ()
-  (
-   (message
-    :initarg :message
-    "Message that user should see")
-
-   (location
-    :initarg :location
-    "Integer (marker) position the problem was found at, or a vector containing both start and end position.")
-   )
-
-  "A problem identified during query analysis."
-  )
-
-(defclass pgqa-analyze-context ()
-  (
-   (problems
-    :initarg :problems
-    :initform nil
-    :documentation "List of errors / warnings encountered during analysis."
-    )
-   )
-
-  "Information passed across query tree nodes during analysis."
-  )
+(require 'pgqa-node-api)
 
 (defun pgqa-show-problems (problems buffer)
   "Show problems in the appropriate buffer."
@@ -65,7 +39,7 @@
 		    (insert "\n"))
 
 		(setq pos (point))
-		(insert (format "%s\n" (oref p message)))
+		(insert (format "%s\n" (nref p message)))
 
 		(when (null noninteractive)
 		  ;; Create a text button so that user can navigate to the
@@ -75,7 +49,7 @@
 
 		  ;; Set the location of the problem is available to the
 		  ;; action function(s).
-		  (button-put button 'err-loc (oref p location))
+		  (button-put button 'err-loc (nref p location))
 		  (button-put button 'query-buffer buffer)
 		  ;; Mouse click should also lead to the problem location.
 		  (button-put button 'follow-link t)
@@ -139,7 +113,7 @@
       (user-error "%d problem(s) found in the query" (length problems)))
   )
 
-(defmethod pgqa-analyze-node ((node pgqa-node) context)
+(defun pgqa-analyze-node (node context)
   "Analyze query tree node and add error message / warning to the output list.
 
 Note that new errors are added to the beginning of the list as it seems to be
@@ -149,34 +123,34 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
   ;; analysis will take place.
   )
 
-(defmethod pgqa-analyze-node ((node pgqa-from-list-entry) context)
-  (let ((out-list (oref context problems)))
+(defun pgqa-analyze-from-list-entry (node context)
+  (let ((out-list (nref context problems)))
     ;; Parser should currently enforce the alias, but the error message is not
     ;; too user friendly. So we might allow absence of the alias in the
     ;; grammar someday and the analyzer complain here.
-    (when (string= (oref node kind) "query")
-      (if (null (slot-boundp node 'alias))
+    (when (string= (nref node kind) "query")
+      (if (null (field-boundp node 'alias))
 	  (push
 	   (make-instance 'pgqa-problem
 			  :message "Subquery must have an alizs"
 			  :location node)
 	   out-list))
-      (let ((alias (oref node alias)))
-	(when (slot-boundp alias 'cols)
+      (let ((alias (nref node alias)))
+	(when (field-boundp alias 'cols)
 	  (let* (
 		 ;; The actual query is the first arg of the FROM list entry
 		 ;; node.
-		 (query (car (oref node args)))
-		 (query-tlist (oref query target-expr))
-		 (query-cols (oref query-tlist args))
+		 (query (car (nref node args)))
+		 (query-tlist (nref query target-expr))
+		 (query-cols (nref query-tlist args))
 		 (cols-tmp query-cols)
 		 (has-asterisk))
 	    ;; If the targetlist contanis an asterisk, we don't know how many
 	    ;; output columns the query actually has.
 	    (while (and (null has-asterisk) cols-tmp)
-	      (let ((expr (oref (car cols-tmp) expr)))
-		(when (eq (eieio-object-class expr) 'pgqa-obj)
-		  (dolist (e (oref expr args))
+	      (let ((expr (nref (car cols-tmp) expr)))
+		(when (eq (pgqa-object-class expr) 'pgqa-obj)
+		  (dolist (e (nref expr args))
 		    (if (string= e "*")
 			(setq has-asterisk t))
 		    )
@@ -186,8 +160,8 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 
 	    (unless has-asterisk
 	      (let* ((ncols-query (length query-cols))
-		     (arg-list (oref alias cols))
-                     (ncols-alias (length (oref arg-list args))))
+		     (arg-list (nref alias cols))
+                     (ncols-alias (length (nref arg-list args))))
 		(if (>
 		     ncols-alias
 		     ncols-query)
@@ -198,14 +172,14 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 		      (format
 		       "Subquery has %d columns available but %d columns specified in the alias"
 		       ncols-query ncols-alias)
-		      :location (oref alias region))
+		      :location (nref alias region))
 		     out-list))
 		)
 	      )
 	    )
 	  )
 	)
-      (oset context problems out-list))
+      (nset context problems out-list))
     )
   )
 

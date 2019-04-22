@@ -35,6 +35,8 @@
 (eval-when-compile
   (require 'pgqa-dump-raw))
 
+(require 'pgqa-node-api)
+
 (setq wisent-parse-verbose-flag t)
 
 ;; TODO Try defvar at top level instead of doing the setup each time.
@@ -472,7 +474,7 @@ whichever is available."
     (let ((vec))
       (if region
 	  (setq vec (car region))
-	(setq vec (oref node region)))
+	(setq vec (nref node region)))
       (elt vec (if start 0 1)))))
 
 
@@ -706,7 +708,7 @@ whichever is available."
 			   (nth 2 pgqa-operator-group-cast)
 			   pgqa-terminal-hash) 'data-type)
 	     (list 'make-instance
-		   'pgqa-operator
+		   pgqa-operator
 		   :op op :args '(list $1 $3)
 		   :prec prec
 		   :region '(pgqa-union-regions $region1 $1
@@ -876,12 +878,12 @@ whichever is available."
     (setq rule-sublist-6
 	  '(
 	    ((NUMBER)
-	     (make-instance 'pgqa-number :value $1
+	     (make-instance pgqa-number :value $1
 			    :region (pgqa-get-region $region1 $1))
 	     )
 
 	    ((STRING)
-	     (make-instance 'pgqa-string :value $1
+	     (make-instance pgqa-string :value $1
 			    :region (pgqa-get-region $region1 $1))
 	     )
 
@@ -904,7 +906,7 @@ whichever is available."
        ;; and region of the CASE keyword.
        (let ((header $1))
 	 (make-instance
-	  'pgqa-case
+	  pgqa-case
 	  :arg (car header)
 	  :branches $2
 	  :else $4
@@ -922,7 +924,7 @@ whichever is available."
        ;; Action
        (let ((header $1))
 	 (make-instance
-	  'pgqa-case
+	  pgqa-case
 	  :arg (car header)
 	  :branches $2
 	  :region (pgqa-union-regions (cdr header) nil $region3 $3)
@@ -946,7 +948,7 @@ whichever is available."
 	     ;; inappropriate cases during analysis than to define another,
 	     ;; very similar non-terminal.
 	     ((sql-object ?\( expr-list ?\))
-	      (make-instance 'pgqa-func-call
+	      (make-instance pgqa-func-call
 	     		     :name $1
 	     		     :args $3
 	     		     :region (pgqa-union-regions $region1 $1
@@ -970,7 +972,7 @@ whichever is available."
 	      )
 
 	     ((sql-object ?\( ?\))
-	      (make-instance 'pgqa-func-call
+	      (make-instance pgqa-func-call
 			     :name $1
 			     :args nil
 			     :region (pgqa-union-regions $region1 $1
@@ -998,7 +1000,7 @@ whichever is available."
 	   '(
 	     ((?\( expr-list ?\))
 	      (let ((l $2))
-		(oset l region (pgqa-union-regions $region1 $1 $region3 $3))
+		(nset l region (pgqa-union-regions $region1 $1 $region3 $3))
 		l)
 	      )
 	     )
@@ -1044,7 +1046,7 @@ whichever is available."
 
 	      ((query ?\;)
 	       (let ((q $1))
-		 (oset q region (pgqa-union-regions nil q $region2 nil))
+		 (nset q region (pgqa-union-regions nil q $region2 nil))
 		 q)
 	       )
 	      )
@@ -1062,7 +1064,7 @@ whichever is available."
 
 	     (insert-query
 	      ((INSERT INTO insert-table-expr select-query)
-	       (make-instance 'pgqa-query :kind "INSERT"
+	       (make-instance pgqa-query :kind "INSERT"
 			      :insert-table-expr $3
 			      :insert-input $4
 			      :region (pgqa-union-regions
@@ -1080,25 +1082,25 @@ whichever is available."
 
 	     (select-query
 	      ((select-into-part)
-	       (make-instance 'pgqa-query :kind "SELECT"
+	       (make-instance pgqa-query :kind "SELECT"
 			      ;; $1 is an instance of pgqa-select-into-part.
-			      :target-expr (oref $1 select)
-			      :into-expr (oref $1 into)
-			      :region (oref $1 region))
+			      :target-expr (nref $1 select)
+			      :into-expr (nref $1 into)
+			      :region (nref $1 region))
 	       )
 
 	      ((select-into-part from-expr)
-	       (make-instance 'pgqa-query :kind "SELECT"
-			      :target-expr (oref $1 select)
-			      :into-expr (oref $1 into)
+	       (make-instance pgqa-query :kind "SELECT"
+			      :target-expr (nref $1 select)
+			      :into-expr (nref $1 into)
 			      :from-expr $2
 			      :region (pgqa-union-regions nil $1 nil $2))
 	       )
 
 	      ((select-into-part from-expr group-having-sort-part)
-	       (make-instance 'pgqa-query :kind "SELECT"
-			      :target-expr (oref $1 select)
-			      :into-expr (oref $1 into)
+	       (make-instance pgqa-query :kind "SELECT"
+			      :target-expr (nref $1 select)
+			      :into-expr (nref $1 into)
 			      :from-expr $2
 			      :group-having-sort-part $3
 			      :region (pgqa-union-regions nil $1 nil $3))
@@ -1107,34 +1109,34 @@ whichever is available."
 
 	     (update-query
 	      ((update-expr update-set-expr)
-	       (make-instance 'pgqa-query :kind "UPDATE"
+	       (make-instance pgqa-query :kind "UPDATE"
 			      ;; $2 should be pgqa-expr, having the targetlist
 			      ;; as the single element of args.
-			      :target-expr (car (oref $2 args))
+			      :target-expr (car (nref $2 args))
 			      ;; Likewise, $1 wraps the target table.
-			      :target-table (car (oref $1 args))
+			      :target-table (car (nref $1 args))
 			      :region (pgqa-union-regions nil $1 nil $2))
 	       )
 
 	      ((update-expr update-set-expr where-expr)
 	       (let ((from-expr
-		      (make-instance 'pgqa-from-expr
+		      (make-instance pgqa-from-expr
 				     :from-list nil
-				     :qual (car (oref $3 args))
+				     :qual (car (nref $3 args))
 				     :region (pgqa-get-region
 					      nil $3))))
-		 (make-instance 'pgqa-query :kind "UPDATE"
-				:target-expr (car (oref $2 args))
-				:target-table (car (oref $1 args))
+		 (make-instance pgqa-query :kind "UPDATE"
+				:target-expr (car (nref $2 args))
+				:target-table (car (nref $1 args))
 				:from-expr from-expr
 				:region (pgqa-union-regions nil $1 nil $3))
 		 )
 	       )
 
 	      ((update-expr update-set-expr from-expr)
-		 (make-instance 'pgqa-query :kind "UPDATE"
-				:target-expr (car (oref $2 args))
-				:target-table (car (oref $1 args))
+		 (make-instance pgqa-query :kind "UPDATE"
+				:target-expr (car (nref $2 args))
+				:target-table (car (nref $1 args))
 				:from-expr $3
 				:region (pgqa-union-regions nil $1 nil $3))
 	       )
@@ -1145,7 +1147,7 @@ whichever is available."
 	       (let* ((se $1)
 		      (node (car se))
 		      (region (nth 1 se)))
-		 (make-instance 'pgqa-select-into-part
+		 (make-instance pgqa-select-into-part
 				:select node
 				:region region)
 		 )
@@ -1159,7 +1161,7 @@ whichever is available."
 		      (node1 (car se1))
 		      (region1 (cdr se1))
 		      (node2 $3))
-		 (make-instance 'pgqa-select-into-part
+		 (make-instance pgqa-select-into-part
 				:select node1
 				:into node2
 				:region (pgqa-union-regions
@@ -1180,7 +1182,7 @@ whichever is available."
 
 	     (col-list
 	      ((col-list-entry)
-	       (make-instance 'pgqa-node-list
+	       (make-instance pgqa-node-list
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
 			      :region (pgqa-get-region $region1 nil))
@@ -1188,15 +1190,15 @@ whichever is available."
 
 	      ((col-list ?, col-list-entry)
 	       (let* ((nl $1))
-		 (oset nl args (append (oref $1 args) (list $3)))
-		 (oset nl region (pgqa-union-regions nil nl nil $3))
+		 (nset nl args (append (nref $1 args) (list $3)))
+		 (nset nl region (pgqa-union-regions nil nl nil $3))
 		 nl)
 	       )
 	      )
 
 	     (col-list-entry
 	      ((SYMBOL)
-	       (make-instance 'pgqa-obj
+	       (make-instance pgqa-obj
 			      :args (list $1)
 			      :region (pgqa-get-region $region1 nil))))
 
@@ -1206,7 +1208,7 @@ whichever is available."
 	      ((UPDATE from-list-entry)
 	       ;; Use pgqa-expr to transfer region info to the containing
 	       ;; node.
-	       (make-instance 'pgqa-expr
+	       (make-instance pgqa-expr
 			      :args (list $2)
 			      :region (pgqa-union-regions
 				       $region1 nil nil $2))
@@ -1223,9 +1225,9 @@ whichever is available."
 	       ;; TODO A macro that creates the instance for update-set-expr,
 	       ;; select-expr and returning-expr. Maybe for where-expr too.
 	       (let* ((tl $2)
-		      (args (oref tl :args))
+		      (args (nref tl :args))
 		      (last (nth (1- (length args)) args)))
-		 (make-instance 'pgqa-expr
+		 (make-instance pgqa-expr
 				:args (list tl)
 				:region (pgqa-union-regions
 					 $region1 nil nil last)))
@@ -1234,34 +1236,34 @@ whichever is available."
 
 	     (target-list
 	      ((target-entry)
-	       (make-instance 'pgqa-target-list
+	       (make-instance pgqa-target-list
 			      :args (list $1)
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((target-list ?, target-entry)
 	       (let* ((tl $1)
-		      (args (oref tl args))
+		      (args (nref tl args))
 		      (first (car args)))
 		 ;; Append a single-element list. If we appended just the
 		 ;; element, it'd result in a "dotted list" and such cannot be
 		 ;; iterated easily.
-		 (oset tl args (append args (list $3)))
+		 (nset tl args (append args (list $3)))
 		 ;; Propagate the region info of list elements to the FROM
 		 ;; expression as whole.
-		 (oset tl region (pgqa-union-regions nil first nil $3))
+		 (nset tl region (pgqa-union-regions nil first nil $3))
 		 tl)
 	       )
 	      )
 
 	     (target-entry
 	      ((expr)
-	       (make-instance 'pgqa-target-entry :expr $1
+	       (make-instance pgqa-target-entry :expr $1
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((expr alias-common)
-	       (make-instance 'pgqa-target-entry :expr $1
+	       (make-instance pgqa-target-entry :expr $1
 			      :alias $2
 			      :region (pgqa-union-regions $region1 $1
 							  $region2 $2))
@@ -1272,15 +1274,15 @@ whichever is available."
 	      ((FROM from-list)
 	       (let* ((l $2)
 		      (last (nth (1- (length l)) l)))
-		 (make-instance 'pgqa-from-expr :from-list l
+		 (make-instance pgqa-from-expr :from-list l
 				;; Propagate the region info of list elements
 				;; to the FROM expression as whole.
 				:region (pgqa-union-regions $region1 nil
 							    nil last))))
 
 	      ((FROM from-list where-expr)
-	       (let ((qual (car (oref $3 args))))
-		 (make-instance 'pgqa-from-expr :from-list $2 :qual qual
+	       (let ((qual (car (nref $3 args))))
+		 (make-instance pgqa-from-expr :from-list $2 :qual qual
 				:region (pgqa-union-regions
 					 $region1 nil nil $3))
 		 )
@@ -1290,7 +1292,7 @@ whichever is available."
 	     (where-expr
 	      ((WHERE expr)
 	       ;; Use pgqa-expr to transfer region info to the containing node.
-	       (make-instance 'pgqa-expr :args (list $2)
+	       (make-instance pgqa-expr :args (list $2)
 			     :region (pgqa-union-regions
 				      $region1 nil nil $2))))
 
@@ -1307,7 +1309,7 @@ whichever is available."
 
 	     (join-expr
 	      ((from-list-entry join-op from-list-entry ON expr)
-	       (make-instance 'pgqa-from-list-entry :args (list $1 $3)
+	       (make-instance pgqa-from-list-entry :args (list $1 $3)
 			      :kind $2
 			      :qual $5
 			      :region (pgqa-union-regions $region1 $1
@@ -1355,20 +1357,20 @@ whichever is available."
 
 	      ((?\( join-expr ?\) from-list-entry-alias)
 	       (let ((j $2))
-		 (oset j alias $4)
-		 (oset j region
+		 (nset j alias $4)
+		 (nset j region
 		       (pgqa-union-regions $region1 $1 $region2 $4))
 		 j)
 	       )
 
 	      ((sql-object)
-	       (make-instance 'pgqa-from-list-entry :kind "table"
+	       (make-instance pgqa-from-list-entry :kind "table"
 			      :args (list $1)
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object from-list-entry-alias)
-	       (make-instance 'pgqa-from-list-entry :kind "table"
+	       (make-instance pgqa-from-list-entry :kind "table"
 			      :args (list $1) :alias $2
 			      :region (pgqa-union-regions $region1 $1
 							  $region2 $2))
@@ -1385,26 +1387,26 @@ whichever is available."
 	      ;; number or does not contain an asterisk.)
 	      ((sql-object ?\( expr-list ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region4 $4))
-		      (fc (make-instance 'pgqa-func-call :name $1 :args $3
+		      (fc (make-instance pgqa-func-call :name $1 :args $3
 					 :region reg-fc
 					 :gui (list
 					       ;; The function name.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region1)
 						:parent-kind 'func-call)
 					       ;; Left parenthesis.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region2)
 						:parent-kind 'func-call)
 					       ;; Right parenthesis.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region4)
 						:parent-kind 'func-call))))
 		      (alias-expr $5))
-		 (make-instance 'pgqa-from-list-entry :kind "function"
+		 (make-instance pgqa-from-list-entry :kind "function"
 				:args (list fc)
 				:alias alias-expr
 				:region (pgqa-union-regions nil fc nil
@@ -1413,25 +1415,25 @@ whichever is available."
 
 	      ((sql-object ?\( ?\) from-list-entry-alias)
 	       (let* ((reg-fc (pgqa-union-regions $region1 $1 $region3 $3))
-		      (fc (make-instance 'pgqa-func-call :name $1 :args nil
+		      (fc (make-instance pgqa-func-call :name $1 :args nil
 					 :region reg-fc
 					 :gui (list
 					       ;; The function name.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region1)
 						:parent-kind 'func-call)
 					       ;; Left parenthesis.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region2)
 						:parent-kind 'func-call)
 					       ;; Right parenthesis.
 					       (make-instance
-						'pgqa-gui-node
+						pgqa-gui-node
 						:region (car $region3)
 						:parent-kind 'func-call)))))
-		 (make-instance 'pgqa-from-list-entry :kind "function"
+		 (make-instance pgqa-from-list-entry :kind "function"
 				:args (list fc)
 				:alias $4
 				:region (pgqa-union-regions nil fc nil $4)))
@@ -1441,7 +1443,7 @@ whichever is available."
 	      ;; analysis? The error message generated by parser is not just
 	      ;; user-friendly.
 	      ((?\( query ?\) from-list-entry-alias)
-	       (make-instance 'pgqa-from-list-entry :kind "query"
+	       (make-instance pgqa-from-list-entry :kind "query"
 			      :args (list $2)
 			      :alias $4
 			      :region (pgqa-union-regions $region1 nil
@@ -1451,13 +1453,13 @@ whichever is available."
 
 	     (from-list-entry-alias
 	      ((alias-common)
-	       (make-instance 'pgqa-from-list-entry-alias
+	       (make-instance pgqa-from-list-entry-alias
 			      :name $1
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((alias-common ?\( alias-args ?\))
-	       (make-instance 'pgqa-from-list-entry-alias
+	       (make-instance pgqa-from-list-entry-alias
 			      :name $1
 			      :cols $3
 			      :region (pgqa-union-regions nil $1
@@ -1469,13 +1471,13 @@ whichever is available."
 	     ;; FROM list entry.
 	     (alias-common
 	      ((SYMBOL)
-	       (make-instance 'pgqa-alias
+	       (make-instance pgqa-alias
 			      :name $1
 			      :region (pgqa-get-region $region1 nil))
 	       )
 
 	      ((AS SYMBOL)
-	       (make-instance 'pgqa-alias
+	       (make-instance pgqa-alias
 			      :name $2
 			      :region (pgqa-get-region $region2 nil))
 	       )
@@ -1487,7 +1489,7 @@ whichever is available."
 	     ;; not, check that args of this alias follow the PG restrictions.
 	     (alias-args
 	      ((alias-arg)
-	       (make-instance 'pgqa-node-list
+	       (make-instance pgqa-node-list
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
 			      :region (pgqa-get-region nil $1))
@@ -1495,9 +1497,9 @@ whichever is available."
 
 	      ((alias-args ?, alias-arg)
 	       (let* ((orig $1)
-		      (args (oref orig args)))
-		 (oset $1 args (append args (list $3)))
-		 (oset $1 region
+		      (args (nref orig args)))
+		 (nset $1 args (append args (list $3)))
+		 (nset $1 region
 		       (pgqa-union-regions nil $1 nil $3))
 		 $1)
 	       )
@@ -1505,13 +1507,13 @@ whichever is available."
 
 	     (alias-arg
 	      ((SYMBOL)
-	       (make-instance 'pgqa-alias-arg
+	       (make-instance pgqa-alias-arg
 			      :var $1
 			      :region (pgqa-get-region $region1 nil))
 	       )
 
 	      ((SYMBOL data-type)
-	       (make-instance 'pgqa-alias-arg
+	       (make-instance pgqa-alias-arg
 			      :var $1
 			      :datatype $2
 			      :region (pgqa-union-regions $region1 nil
@@ -1521,31 +1523,31 @@ whichever is available."
 
 	     (group-having-sort-part
 	      ((group-having-part)
-	       (make-instance 'pgqa-group-having-sort-part
+	       (make-instance pgqa-group-having-sort-part
 			      :group-having $1
-			      :region (oref $1 region)))
+			      :region (nref $1 region)))
 
 	      ((group-having-part sort-clause)
-	       (make-instance 'pgqa-group-having-sort-part
+	       (make-instance pgqa-group-having-sort-part
 			      :group-having $1
 			      :sort $2
 			      :region (pgqa-union-regions
 				       nil $1 nil $2)))
 
 	      ((sort-clause)
-	       (make-instance 'pgqa-group-having-sort-part
+	       (make-instance pgqa-group-having-sort-part
 			      :sort $1
-			      :region (oref $1 region))))
+			      :region (nref $1 region))))
 
 	     (group-having-part
 	      ((group-clause)
-	       (make-instance 'pgqa-group-having-part
+	       (make-instance pgqa-group-having-part
 			      :group $1
-			      :region (oref $1 region))
+			      :region (nref $1 region))
 	       )
 
 	      ((group-clause having-clause)
-	       (make-instance 'pgqa-group-having-part
+	       (make-instance pgqa-group-having-part
 			      :group $1
 			      :having $2
 			      :region (pgqa-union-regions
@@ -1555,7 +1557,7 @@ whichever is available."
 
 	     (group-clause
 	      ((GROUP BY sort-group-list)
-	       (make-instance 'pgqa-group-clause
+	       (make-instance pgqa-group-clause
 			      :expr $3 ;; $3 is pgqa-operator instance
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
@@ -1564,7 +1566,7 @@ whichever is available."
 
 	     (having-clause
 	      ((HAVING sort-group-list)
-	       (make-instance 'pgqa-having-clause
+	       (make-instance pgqa-having-clause
 			      :expr $2 ;; $3 is pgqa-target-list instance.
 			      :region (pgqa-union-regions
 				       $region1 nil nil $2))
@@ -1573,7 +1575,7 @@ whichever is available."
 
 	     (sort-clause
 	      ((ORDER BY sort-group-list)
-	       (make-instance 'pgqa-sort-clause
+	       (make-instance pgqa-sort-clause
 			      :expr $3 ;; $3 is pgqa-target-list instance
 			      :region (pgqa-union-regions
 				       $region1 nil nil $3))
@@ -1591,19 +1593,19 @@ whichever is available."
 	       ;; We could use target-list rule instead of expr-list, but that
 	       ;; would let the parser accept invalid syntax and make
 	       ;; consequent checks harder.
-	       (let ((op-args (oref $1 args))
+	       (let ((op-args (nref $1 args))
 		     (args-new))
 		 (dolist (arg op-args)
 		   (let ((te))
 		     (setq te
-			   (make-instance 'pgqa-target-entry
+			   (make-instance pgqa-target-entry
 					  :expr arg
-					  :region (oref arg region)))
+					  :region (nref arg region)))
 		     (setq args-new (append args-new (list te)))))
 
-		 (make-instance 'pgqa-target-list
+		 (make-instance pgqa-target-list
 				:args args-new
-				:region (oref $1 region))
+				:region (nref $1 region))
 		 )
 	       )
 	      )
@@ -1629,7 +1631,7 @@ whichever is available."
 
 	     (case-expr-branch
 	      ((WHEN expr THEN expr)
-	       (make-instance 'pgqa-case-branch
+	       (make-instance pgqa-case-branch
 			      :args (list $2 $4)
 			      :region (pgqa-union-regions
 				       $region1 $1
@@ -1641,7 +1643,7 @@ whichever is available."
 	   '(
 	     (expr-list
 	      ((expr)
-	       (make-instance 'pgqa-node-list
+	       (make-instance pgqa-node-list
 			      :args (list $1)
 			      :prec pgqa-precedence-comma
 			      :region (pgqa-get-region $region1 $1))
@@ -1649,9 +1651,9 @@ whichever is available."
 
 	      ((expr-list ?, expr)
 	       (let* ((orig $1)
-		      (args (oref orig args)))
-		 (oset $1 args (append args (list $3)))
-		 (oset $1 region
+		      (args (nref orig args)))
+		 (nset $1 args (append args (list $3)))
+		 (nset $1 region
 		       (pgqa-union-regions $region1 $1 $region3 $3))
 		 $1)
 	       )
@@ -1666,14 +1668,14 @@ whichever is available."
 	     (data-type
 	      ((data-type ?\[ ?\] )
 	       (let* ((orig $1)
-		      (reg (oref orig region)))
-		 (oset orig dims (1+ (oref orig dims)))
-		 (oset orig region (pgqa-union-regions nil $1 $region3 nil))
+		      (reg (nref orig region)))
+		 (nset orig dims (1+ (nref orig dims)))
+		 (nset orig region (pgqa-union-regions nil $1 $region3 nil))
 		 orig)
 	       )
 
 	      ((sql-object)
-	       (make-instance 'pgqa-data-type
+	       (make-instance pgqa-data-type
 			      :args (list $1)
 			      :region (pgqa-get-region $region1 $1)))
 
@@ -1683,12 +1685,12 @@ whichever is available."
 	      ;; sql-object is actually the data type and the 3rd sql-object
 	      ;; is an alias.
 	      ((DOUBLE PRECISION)
-	       (make-instance 'pgqa-data-type
+	       (make-instance pgqa-data-type
 			      :args (list
-				     (make-instance 'pgqa-obj :args (list $1)
+				     (make-instance pgqa-obj :args (list $1)
 						    :region (pgqa-get-region
 							     $region1 $1))
-				     (make-instance 'pgqa-obj :args (list $2)
+				     (make-instance pgqa-obj :args (list $2)
 						    :region (pgqa-get-region
 							     $region2 $2)))
 			      :region (pgqa-union-regions $region1 $1
@@ -1697,24 +1699,24 @@ whichever is available."
 
 	     (sql-object
 	      ((SYMBOL)
-	       (make-instance 'pgqa-obj :args (list $1)
+	       (make-instance pgqa-obj :args (list $1)
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object ?. SYMBOL)
-	       (make-instance 'pgqa-obj
-			      :args (append (oref $1 args) (list $3))
+	       (make-instance pgqa-obj
+			      :args (append (nref $1 args) (list $3))
 			      :region (pgqa-union-regions $region1 $1
 							  $region3 $3))
 	       )
 
 	      ((?*)
-	       (make-instance 'pgqa-obj :args (list $1)
+	       (make-instance pgqa-obj :args (list $1)
 			      :region (pgqa-get-region $region1 $1))
 	       )
 
 	      ((sql-object ?. ?*)
-	       (make-instance 'pgqa-obj :args (append (oref $1 args) (list $3))
+	       (make-instance pgqa-obj :args (append (nref $1 args) (list $3))
 			      :region (pgqa-union-regions $region1 $1
 							  $region3 $3))
 	       )
@@ -1811,7 +1813,7 @@ whichever is available."
 		      (format "'%s'" op) msg))))
      pgqa-terminal-hash)
     (setq problem (make-instance
-		   'pgqa-problem
+		   pgqa-problem
 		   :message msg
 		   :location positions))
 
@@ -1839,7 +1841,7 @@ it's replaced."
 
     (let ((state))
       (setq state
-	    (make-instance 'pgqa-dump-raw-state
+	    (make-instance pgqa-dump-raw-state
 			   :node-start 'pgqa-node-to-lisp-start
 			   :node-end 'pgqa-node-to-lisp-end
 			   :result ""))
@@ -1849,14 +1851,14 @@ it's replaced."
       (with-current-buffer pgqa-query-tree-buffer
 	(atomic-change-group
 	  (erase-buffer)
-	  (insert (oref state result))))))
+	  (insert (nref state result))))))
 
   (let ((context)
 	(problems))
     ;; Perform query analysis.
-    (setq context (make-instance 'pgqa-analyze-context))
-    (pgqa-node-walk pgqa-query-tree 'pgqa-analyze-node context)
-    (setq problems (oref context problems))
+    (setq context (make-instance pgqa-analyze-context))
+    (pgqa-walk pgqa-query-tree 'pgqa-analyze-node context)
+    (setq problems (nref context problems))
     (setq nproblems (length problems))
 
     (pgqa-show-problems problems (current-buffer)))
@@ -1892,7 +1894,7 @@ it's replaced."
   ;; be called from pgqa-init-parser.
   (semantic-lex-init)
 
-  (let ((result)
+  (let ((tree)
 	(start)
 	(end))
 
@@ -1905,32 +1907,32 @@ it's replaced."
       (setq start (marker-position m-start))
       (setq end (marker-position m-end)))
 
-    (setq-local query-tokens (simple-lex start end)))
+    (setq-local query-tokens (simple-lex start end))
 
-  (setq result
-	(wisent-parse pgqa-automaton 'get-next-query-token
-		      'pgqa-parse-message 'input))
+    (setq tree
+	  (wisent-parse pgqa-automaton 'get-next-query-token
+			'pgqa-parse-message 'input))
 
-  ;; Only update the existing tree if parsing did complete.
-  (when (null pgqa-parse-error)
-    ;; Flatten the nodes we only needed for parsing. Use the walker machinery
-    ;; to ensure recursion into subqueries.
-    (pgqa-node-walk result 'pgqa-flatten-query-tree nil)
+    ;; Only update the existing tree if parsing did complete.
+    (when (null pgqa-parse-error)
+      ;; Flatten the nodes we only needed for parsing. Use the walker machinery
+      ;; to ensure recursion into subqueries.
+      (pgqa-walk tree 'pgqa-flatten-query-tree nil)
 
-    ;; TODO Reconsider placing of the atomic-change-group form so they are not
-    ;; nested.
-    ;;
-    ;;(atomic-change-group
-    (if (null text-only)
-	(progn
-	  (pgqa-setup-query-gui result nil)
-	  (pgqa-set-query-faces result)
-	  (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
-      ;; Except for batch mode, the query should always have the markers
-      ;; set. This is important so that we know at which position deparsing
-      ;; should start.
-      (if (null noninteractive)
-	  (let* ((reg-vec (oref result region))
+      ;; TODO Reconsider placing of the atomic-change-group form so they are not
+      ;; nested.
+      ;;
+      ;;(atomic-change-group
+      (if (null text-only)
+	  (progn
+	    (pgqa-setup-query-gui tree nil)
+	    (pgqa-set-query-faces tree)
+	    (pgqa-set-sql-string-insertion-face pgqa-sql-string-insertions))
+	;; Except for batch mode, the query should always have the markers
+	;; set. This is important so that we know at which position deparsing
+	;; should start.
+	(when (null noninteractive)
+	  (let* ((reg-vec (nref tree region))
 		 (reg-start (elt reg-vec 0))
 		 (reg-end (elt reg-vec 1))
 		 (m-start (make-marker))
@@ -1941,9 +1943,9 @@ it's replaced."
 	    (set-marker m-end reg-end)
 	    (set-marker-insertion-type m-start t)
 	    (set-marker-insertion-type m-end nil)
-	    (oset result markers (vector m-start m-end))))
-      )
-    (setq pgqa-query-tree result))
+	    (nset tree markers (vector m-start m-end))))
+	)
+      (setq pgqa-query-tree tree)))
   )
 
 (defun pgqa-deparse (indent quoted)
@@ -1954,7 +1956,6 @@ INDENT tells how much should the query be indented. INDENT times `tab-width'
 spaces are inserted in front of each line.
 
 If QUOTED is non-nil, the query is quoted as an SQL string."
-
   (if (not pgqa-query-tree)
       (user-error "No query has been parsed so far."))
 
@@ -1964,7 +1965,7 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
   (let* ((state)
 	 ;; Get the start and end position from region, markers are not
 	 ;; guaranteed to exist at the moment.
-	 (region (oref pgqa-query-tree region))
+	 (region (nref pgqa-query-tree region))
 	 (start (elt region 0))
 	 (end (elt region 1))
 
@@ -2061,7 +2062,7 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
     ;; nil value of :buffer-pos indicates that regions should not be set
     ;; during deparsing.
     (if (null text-only)
-	(let* ((markers (oref pgqa-query-tree markers))
+	(let* ((markers (nref pgqa-query-tree markers))
 	       (m-start (elt markers 0)))
 	  ;; Find the beginning of the line the deparsing will start at.
 	  (save-excursion
@@ -2082,36 +2083,36 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
 
     ;; The leading non-whitespace string replaces the indentation.
     (if (null leading-whitespace)
-	(oset state result init-str))
+	(nset state result init-str))
 
     ;; XXX Should we adjust `init-col' / `init-pos' fields of the state?
     (if quoted
-	(oset state result (concat (oref state result) "'")))
+	(nset state result (concat (nref state result) "'")))
 
     (atomic-change-group
       ;; The dump should also be in the atomic block, because of marker
       ;; changes.
       ;;
       ;; 0 is passed for indent, as the base indentation of the query is
-      ;; contained in (oref state indent).
+      ;; contained in (nref state indent).
       ;;
       ;; if user expects SQL string, pass the context containing the last SQL
       ;; insertion seen. pgqa-dump-maybe-insertion can adjust it so that the
       ;; information is available for other nodes.
       (pgqa-dump pgqa-query-tree state 0
-		 (if quoted (make-instance 'pgqa-string-to-query-context)))
+		 (if quoted (make-instance string-to-query-context)))
 
       (delete-region start end)
 
       (save-excursion
 	(goto-char start)
 
-	(let ((result (oref state result))
+	(let ((result (nref state result))
 	      (res-end))
 	  (if quoted
 	      (progn
 		(if quoted
-		    (setq result (concat (oref state result) "'")))
+		    (setq result (concat (nref state result) "'")))
 
 		;; If the last insertion is not followed by another part of
 		;; the query and if the query does not end with a semicolon,

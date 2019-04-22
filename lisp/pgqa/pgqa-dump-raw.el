@@ -20,49 +20,32 @@
 (eval-when-compile
   (require 'subr-x))
 
-(require 'pgqa-node)
+(require 'pgqa-node-api)
 
 (defcustom pgqa-query-tree-print-region t
   "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
 
-;; Metadata to control printing out the internal representation of a query
-;; tree node.
-(defclass pgqa-dump-raw-state ()
-  (
-   (node-start
-    :initarg :node-start
-    :documentation
-    "Function that returns the initial part of the node.
-
-The funcion receives the node and indentation level as the first and second
-arguments respectively.")
-
-   (node-end
-    :initarg :node-end
-    :documentation
-    "Function that returns the final part of the node.
-
-The funcion receives the node and indentation level as the first and second
-arguments respectively.")
-
-   (result
-    :initarg :result
-    :documentation "String to which each node appends its textual
-representation.")
-   )
+;; The entry point to call pgqa-dump-raw-... object method.
+(defun pgqa-dump-raw (node state indent)
+  (let* ((class (aref node pgqa-object-field-class))
+	 (methods (aref class pgqa-class-field-methods))
+	 (method (aref methods pgqa-class-method-dump-raw)))
+    (funcall method node state indent))
   )
 
 (defun pgqa-dump-raw-append (state str)
   "Append STR to the current result."
 
-  (oset state result (format "%s%s" (oref state result) str)))
+  (nset state result (format "%s%s" (nref state result) str)))
 
 ;; Convenience macro to call `node-start' or `node-end' function of the
 ;; `state' and update the `result' accordingly.
-(defmacro pgqa-dump-raw-node (kind node state indent)
-  `(let ((func (oref state ,kind))
-	 (orig (oref ,state result)))
-     (oset ,state result
+;;
+;; XXX Think of better name.
+(defmacro pgqa-dump-raw-boundary (kind node state indent)
+  `(let ((func (nref state ,kind))
+	 (orig (nref ,state result)))
+     (nset ,state result
 	   (string-join
 	    (list
 	     orig
@@ -74,13 +57,10 @@ representation.")
   (let ((region "")
 	(node-name)
 	(indent-str (pgqa-lisp-indent-string indent)))
-    (setq node-name (symbol-name (eieio-object-class-name node)))
-    ;; The class name w/o the leading "pgqa-" part seems to be an useful node
-    ;; name.
-    (setq node-name (substring node-name (length "pgqa-") (length node-name)))
+    (setq node-name (symbol-name (pgqa-object-class-name node)))
 
     (if pgqa-query-tree-print-region
-	(setq region (format " %s" (oref node region))))
+	(setq region (format " %s" (nref node region))))
     (format "%s(%s%s\n" indent-str node-name region)))
 
 (defun pgqa-node-to-lisp-end (node indent)
@@ -90,9 +70,9 @@ representation.")
 
 ;; Subroutine for the macros below.
 (defun pgqa-slot-to-lisp-common (node state slot-name indent)
-  (oset state result
+  (nset state result
 	(format "%s%s:%s"
-		(oref state result)
+		(nref state result)
 		(pgqa-lisp-indent-string indent)
 		slot-name))
   )
@@ -109,7 +89,7 @@ representation.")
 
      (pgqa-dump-raw-append ,state
 			   (format " %s\n"
-				   (oref ,node ,slot-name)))
+				   (nref ,node ,slot-name)))
      )
   )
 
@@ -124,7 +104,7 @@ representation.")
       (format "%s%s" (quote ,slot-name) "\n")
       ,indent)
 
-     (pgqa-dump-raw (oref ,node ,slot-name) ,state (1+ ,indent)))
+     (pgqa-dump-raw (nref ,node ,slot-name) ,state (1+ ,indent)))
   )
 
 ;; Like above but the slot is a list.
@@ -142,7 +122,7 @@ representation.")
 			   (format "%s(\n"
 				   (pgqa-lisp-indent-string (1+ ,indent))))
 
-     (dolist (i (oref ,node ,slot-name))
+     (dolist (i (nref ,node ,slot-name))
        (pgqa-dump-raw i state (+ ,indent 2)))
 
      (pgqa-dump-raw-append ,state
@@ -158,188 +138,188 @@ representation.")
 ;; `state' is an instance of `pgqa-dump-raw-state' class.
 ;;
 ;; `indent' is the number of ancestor nodes.
-(defmethod pgqa-dump-raw ((node pgqa-node) state indent)
+(defun pgqa-dump-raw-node (node state indent)
   "Print out the internal representation of a query node."
 
-  (pgqa-dump-raw-node node-start node state indent)
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-start node state indent)
+  (pgqa-dump-raw-boundary node-end node state indent))
 
 
-(defmethod pgqa-dump-raw ((node pgqa-query) state indent)
+(defun pgqa-dump-raw-query (node state indent)
   "Print out the internal representation of a query."
 
-  (pgqa-dump-raw-node node-start node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state target-expr (1+ indent))
-  (if (oref node into-expr)
+  (if (nref node into-expr)
       (pgqa-node-slot-to-lisp node state into-expr (1+ indent)))
 
-  (if (oref node from-expr)
+  (if (nref node from-expr)
       (pgqa-node-slot-to-lisp node state from-expr (1+ indent)))
 
-  (if (oref node group-by)
+  (if (nref node group-by)
       (pgqa-node-slot-to-lisp node state group-by (1+ indent)))
-  (if (oref node having)
+  (if (nref node having)
       (pgqa-node-slot-to-lisp node state having (1+ indent)))
-  (if (oref node order-by)
+  (if (nref node order-by)
       (pgqa-node-slot-to-lisp node state order-by (1+ indent)))
-  (if (oref node target-table)
+  (if (nref node target-table)
       (pgqa-node-slot-to-lisp node state target-table (1+ indent)))
-  (if (oref node insert-cols)
+  (if (nref node insert-cols)
       (pgqa-node-slot-to-lisp node state insert-cols (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-from-expr) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-from-expr (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
-  (if (slot-boundp node 'from-list)
+  (if (field-boundp node 'from-list)
       (pgqa-list-slot-to-lisp node state from-list (1+ indent)))
 
-  (if (slot-boundp node 'qual)
+  (if (field-boundp node 'qual)
       (pgqa-node-slot-to-lisp node state qual (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-from-list-entry) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-from-list-entry (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
-  (if (slot-boundp node 'alias)
+  (if (field-boundp node 'alias)
       (pgqa-node-slot-to-lisp node state alias (1+ indent)))
 
-  (if (slot-boundp node 'kind)
+  (if (field-boundp node 'kind)
       (pgqa-simple-slot-to-lisp node state kind (1+ indent)))
 
-  (if (slot-boundp node 'args)
+  (if (field-boundp node 'args)
       (pgqa-list-slot-to-lisp node state args (1+ indent)))
 
-  (if (slot-boundp node 'qual)
+  (if (field-boundp node 'qual)
       (pgqa-node-slot-to-lisp node state qual (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-from-list-entry-alias) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-from-list-entry-alias (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state name (1+ indent))
-  (if (slot-boundp node 'cols)
+  (if (field-boundp node 'cols)
       (pgqa-node-slot-to-lisp node state cols (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-top-clause) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-top-clause (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
-  (if (slot-boundp node 'expr)
+  (if (field-boundp node 'expr)
       (pgqa-node-slot-to-lisp node state expr (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-func-call) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-func-call (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state name (1+ indent))
 
-  (when (and (slot-boundp node 'args) (oref node args))
+  (when (and (field-boundp node 'args) (nref node args))
     (cl-assert
-     (object-of-class-p (oref node args) 'pgqa-node-list)
+     (pgqa-object-of-class-p (nref node args) 'node-list)
      nil
      "Function arguments should have been wrapped in a comma  operator")
 
-    (let ((comma-op (oref node args)))
+    (let ((comma-op (nref node args)))
       (pgqa-list-slot-to-lisp comma-op state args (1+ indent))))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-string) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
-
-  (pgqa-dump-raw-append state
-			(format "%s%s\n"
-				(pgqa-lisp-indent-string (1+ indent))
-				(oref node value)))
-
-  (pgqa-dump-raw-node node-end node state indent))
-
-(defmethod pgqa-dump-raw ((node pgqa-number) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-string (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-dump-raw-append state
 			(format "%s%s\n"
 				(pgqa-lisp-indent-string (1+ indent))
-				(oref node value)))
+				(nref node value)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-obj) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-number (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-dump-raw-append state
 			(format "%s%s\n"
 				(pgqa-lisp-indent-string (1+ indent))
-				(mapconcat 'format (oref node args) ".")))
-  (pgqa-dump-raw-node node-end node state indent))
+				(nref node value)))
 
-(defmethod pgqa-dump-raw ((node pgqa-data-type) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+  (pgqa-dump-raw-boundary node-end node state indent))
+
+(defun pgqa-dump-raw-obj (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
+
+  (pgqa-dump-raw-append state
+			(format "%s%s\n"
+				(pgqa-lisp-indent-string (1+ indent))
+				(mapconcat 'format (nref node args) ".")))
+  (pgqa-dump-raw-boundary node-end node state indent))
+
+(defun pgqa-dump-raw-data-type (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-list-slot-to-lisp node state args (1+ indent))
   (pgqa-simple-slot-to-lisp node state dims (1+ indent))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-case) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-case (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
-  (if (oref node arg)
+  (if (nref node arg)
       (pgqa-node-slot-to-lisp node state arg (1+ indent)))
   (pgqa-list-slot-to-lisp node state branches (1+ indent))
-  (if (slot-boundp node 'else)
+  (if (field-boundp node 'else)
       (pgqa-node-slot-to-lisp node state else (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-case-branch) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-case-branch (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
   (pgqa-list-slot-to-lisp node state args (1+ indent))
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-operator) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-operator (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-simple-slot-to-lisp node state op (1+ indent))
-  (if (slot-boundp node 'args)
+  (if (field-boundp node 'args)
       (pgqa-list-slot-to-lisp node state args (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-node-list) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-node-list (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
-  (if (slot-boundp node 'args)
+  (if (field-boundp node 'args)
       (pgqa-list-slot-to-lisp node state args (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-target-entry) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-target-entry (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
 
   (pgqa-node-slot-to-lisp node state expr (1+ indent))
-  (if (slot-boundp node 'alias)
+  (if (field-boundp node 'alias)
       (pgqa-node-slot-to-lisp node state alias (1+ indent)))
 
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-alias) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-alias (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
   (pgqa-simple-slot-to-lisp node state name (1+ indent))
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
-(defmethod pgqa-dump-raw ((node pgqa-alias-arg) state indent)
-  (pgqa-dump-raw-node node-start node state indent)
+(defun pgqa-dump-raw-alias-arg (node state indent)
+  (pgqa-dump-raw-boundary node-start node state indent)
   (pgqa-simple-slot-to-lisp node state var (1+ indent))
-  (if (slot-boundp node 'datatype)
+  (if (field-boundp node 'datatype)
       (pgqa-node-slot-to-lisp node state datatype (1+ indent)))
-  (pgqa-dump-raw-node node-end node state indent))
+  (pgqa-dump-raw-boundary node-end node state indent))
 
 (provide 'pgqa-dump-raw)

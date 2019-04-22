@@ -31,11 +31,9 @@
       :from-list
         (
           (from-list-entry
-            :kind nil
             :args
               (
                 (from-list-entry
-                  :kind nil
                   :args
                     (
                       (from-list-entry

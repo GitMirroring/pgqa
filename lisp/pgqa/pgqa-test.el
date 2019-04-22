@@ -16,13 +16,14 @@
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
 (require 'pgqa)
+(require 'pgqa-node-api)
 
 (defun pgqa-run-single-formatting-test (&optional indent)
   (let ((state))
     (pgqa-check-customizations)
     (pgqa-parse)
     (setq state (pgqa-deparse-batch indent))
-    (princ (oref state result))))
+    (princ (nref state result))))
 
 (defun prepare-next-test ()
   (erase-buffer)

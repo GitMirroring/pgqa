@@ -15,9 +15,7 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
-(require 'eieio)
-
-(require 'pgqa-node)
+(require 'pgqa-node-api)
 
 (defcustom pgqa-multiline-query t
   "If non-nil, query will be deparsed in structured format that spans multiple
@@ -157,12 +155,20 @@ Can only be set if `pgqa-multiline-query' is set."
 	  (user-error "`pgqa-clause-keyword-right' requires `pgqa-multiline-query'")))
 )
 
+;; The entry point to call pgqa-dump-node-... object method.
+(defun pgqa-dump (node state indent context)
+  (let* ((class (aref node pgqa-object-field-class))
+	 (methods (aref class pgqa-class-field-methods))
+	 (method (aref methods pgqa-class-method-dump-node)))
+    (funcall method node state indent context))
+  )
+
 ;; If buffer-pos is maintained, use the following functions to adjust the
 ;; start and end position of the node.
 (defun pgqa-dump-start (node state)
-  (if (oref state buffer-pos)
+  (if (nref state buffer-pos)
       ;; Temporarily set the slot to plain number.
-      (oset node region (oref state buffer-pos))))
+      (nset node region (nref state buffer-pos))))
 
 ;; The :gui slot can store either pgqa-gui-node or a list of these. This is a
 ;; convenience routine so that caller does not have to care.
@@ -174,13 +180,13 @@ Can only be set if `pgqa-multiline-query' is set."
   )
 
 (defun pgqa-dump-end (node state)
-  (if (oref state buffer-pos)
+  (if (nref state buffer-pos)
       ;; Retrieve the start position stored by pgqa-dump-start and replace it
       ;; with 2-element vector.
-      (let* ((start (oref node region))
-	     (end (oref state buffer-pos))
+      (let* ((start (nref node region))
+	     (end (nref state buffer-pos))
 	     (region (vector start end)))
-	(oset node region region)))
+	(nset node region region)))
   )
 
 ;; Counterpart of pgqa-dump-start-gui.
@@ -193,12 +199,12 @@ Can only be set if `pgqa-multiline-query' is set."
 
 ;; `state' is an instance of `pgqa-deparse-state' class.
 ;;
-;; `indent' determines indentation of the node, relative to (oref node
+;; `indent' determines indentation of the node, relative to (nref node
 ;; indent).
 ;;
 ;; `context' can affect the way node is dumped depending on the surrounding
 ;; nodes.
-(defmethod pgqa-dump ((node pgqa-node) state indent &optional context)
+(defun pgqa-dump-node (node state indent &optional context)
   "Turn a node and its children into string."
   nil)
 
@@ -211,13 +217,13 @@ Can only be set if `pgqa-multiline-query' is set."
 	(omit))
 
     (when context
-      (setq insertion (oref node insertion))
-      (cl-assert (eq (eieio-object-class-name context)
-		     'pgqa-string-to-query-context))
-      (setq insertion-prev (oref context last-insertion))
+      (setq insertion (nref node insertion))
+      (cl-assert (eq (pgqa-object-class-name context)
+		     'string-to-query-context))
+      (setq insertion-prev (nref context last-insertion))
 
       ;; Prepare the context for the next node.
-      (oset context last-insertion insertion)
+      (nset context last-insertion insertion)
 
       (when insertion
 	;; If multiple nodes belong to the same insertion, only print the
@@ -225,9 +231,9 @@ Can only be set if `pgqa-multiline-query' is set."
 	(when (or (null insertion-prev)
 		  (null
 		   (string=
-		    (oref insertion-prev key)
-		    (oref insertion key))))
-	  (setq insertion-key (oref insertion key))
+		    (nref insertion-prev key)
+		    (nref insertion key))))
+	  (setq insertion-key (nref insertion key))
 
 	  ;; Insert the insertion. Do it in multiple steps so that line can be
 	  ;; broken wherever fill-column is reached.
@@ -241,63 +247,11 @@ Can only be set if `pgqa-multiline-query' is set."
 	(setq omit t))
       )
 
-    (if (null omit)
-	(if (eq (eieio-object-class node) 'pgqa-query)
-	    (pgqa-dump-subquery node state indent context)
-	  (pgqa-dump node state indent context)))
+    (when (null omit)
+      (if (eq (pgqa-object-class-name node) 'query)
+	  (pgqa-dump-subquery node state indent context)
+	(pgqa-dump node state indent context)))
     )
-  )
-
-;; Metadata to control deparsing of an SQL query and the contained
-;; expressions.
-;;
-;; Note: the simplest way to control (not) breaking line in front of a
-;; subquery is to create a separate instance of this class for the subquery.
-;;
-;; XXX If adding a new field, check if it's subject to backup / restore by
-;; pgqa-dump method of pgqa-operator class. (Is this backup / restore worth
-;; separate functions?)
-;;
-;; TODO Rename to pgqa-dump-state ?
-(defclass pgqa-deparse-state ()
-  (
-   (indent
-    :initarg :indent
-    ;; The indentation passed to `pgqa-dump', `pgqa-deparse-string' and
-    ;; subroutines is relative to this.
-    :documentation "Indentation level of the top level query.")
-
-   (indent-top-expr
-    :initarg :indent-top-expr
-    :documentation "Indentation, relative to `indent' above, of top level
-expression, e.g. the text following top-level keyword. See
-`pgqa-deparse-top-keyword' for details.")
-
-   (next-column
-    :initarg :next-column
-    :documentation "Column at which the following node (or its leading space)
-should start.")
-
-   (next-space
-    :initarg :next-space
-    :documentation "The width of the next space to be printed out.")
-
-   (line-empty
-    :initarg :line-empty
-    :documentation "Is the current line empty or contains only whitespace?")
-
-   (buffer-pos
-    :initarg :buffer-pos
-    :documentation "Position in the output buffer at which the next string will start."
-    )
-
-   (result
-    :initarg :result
-    :documentation "String to which each node appends its textual
-representation.")
-   )
-
-  "State of the deparsing process."
   )
 
 ;; init-col-src is column (in addition to the indentation) at which the source
@@ -306,7 +260,7 @@ representation.")
   "Initialize instance of `pgqa-deparse-state'."
 
   (let ((indent-width (* indent tab-width)))
-    (make-instance 'pgqa-deparse-state
+    (make-instance pgqa-deparse-state
 		   :indent indent
 		   :indent-top-expr 0
 		   :next-column (+ indent-width init-col-src)
@@ -315,62 +269,62 @@ representation.")
 		   :buffer-pos buffer-pos
 		   :result (make-string indent-width 32))))
 
-(defmethod pgqa-deparse-state-get-attrs ((state pgqa-deparse-state))
+(defun pgqa-deparse-state-get-attrs (state)
   "Return the slots of `pgqa-deparse-state' as an association list."
   (let ((result)
 	(item))
-    (dolist (key (object-slots state) result)
-      (setq item (list key (slot-value state key)))
+    (dolist (key (pgqa-object-fields state) result)
+      (setq item (list key (pgqa-field-value state key)))
       (push item result))))
 
-(defmethod pgqa-deparse-state-set-attrs ((state pgqa-deparse-state) slots)
-  "Set slots of `pgqa-deparse-state' to values extracted by
+(defun pgqa-deparse-state-set-attrs (state fields)
+  "Set fields of `pgqa-deparse-state' to values extracted by
 `pgqa-deparse-state-get-attrs'."
-  (dolist (slot slots)
-    (set-slot-value state (car slot) (car (cdr slot)))))
+  (dolist (field fields)
+    (pgqa-set-field-value state (car field) (car (cdr field)))))
 
-;; TODO Check if call is always followed by (oset state next-space 0). If so,
+;; TODO Check if call is always followed by (nset state next-space 0). If so,
 ;; incorporate it into the method.
-(defmethod pgqa-deparse-newline ((state pgqa-deparse-state) indent)
+(defun pgqa-deparse-newline (state indent)
   "Adjust deparse state so that deparsing continues at a new line, properly
 indented."
 
-  (let* ((indent-loc (+ indent (oref state indent)))
+  (let* ((indent-loc (+ indent (nref state indent)))
 	 (indent-width (* indent-loc tab-width))
-	 (result (oref state result)))
+	 (result (nref state result)))
     (setq result (concat result "\n"))
     (setq result (concat result
 			 (make-string indent-width 32)))
-    (oset state result result)
-    (oset state next-column indent-width)
+    (nset state result result)
+    (nset state next-column indent-width)
 
     ;; buffer-pos might need to account for the strings added.
-    (if (oref state buffer-pos)
-	(oset state buffer-pos (+ (oref state buffer-pos) 1 indent-width)))
+    (if (nref state buffer-pos)
+	(nset state buffer-pos (+ (nref state buffer-pos) 1 indent-width)))
 
-    (oset state line-empty t))
+    (nset state line-empty t))
   )
 
-(defmethod pgqa-deparse-space ((state pgqa-deparse-state))
+(defun pgqa-deparse-space (state)
   "Write space to deparsing output."
-  (let ((space (oref state next-space)))
-    (oset state result
-	  (concat (oref state result)
+  (let ((space (nref state next-space)))
+    (nset state result
+	  (concat (nref state result)
 		  (make-string space 32)))
-    (oset state next-column (+ (oref state next-column) space))
+    (nset state next-column (+ (nref state next-column) space))
 
     ;; buffer-pos might need to account for the strings added.
-    (if (oref state buffer-pos)
-	(oset state buffer-pos (+ (oref state buffer-pos) space))))
+    (if (nref state buffer-pos)
+	(nset state buffer-pos (+ (nref state buffer-pos) space))))
 
   ;; Restore the default value of next-space.
-  (oset state next-space 1))
+  (nset state next-space 1))
 
 ;; Prepare for insertion of `str', i.e. add line break or space, as
 ;; needed.
-(defmethod pgqa-deparse-string-prepare ((state pgqa-deparse-state) str indent)
+(defun pgqa-deparse-string-prepare (state str indent)
   (let ((col-incr 0)
-	(space (oref state next-space)))
+	(space (nref state next-space)))
     (if (> space 0)
 	(setq col-incr (1+ col-incr)))
     (setq col-incr (+ col-incr (string-width str)))
@@ -381,15 +335,15 @@ indented."
     ;; restriction, and maybe introduce custom variable that allows breaking
     ;; even the zero space.
     (when (and fill-column (> space 0)
-	       (> (+ (oref state next-column) col-incr) fill-column))
+	       (> (+ (nref state next-column) col-incr) fill-column))
       (pgqa-deparse-newline state indent)
       ;; No space (in addition to indentation) after newline.
-      (oset state next-space 0))
+      (nset state next-space 0))
 
     (pgqa-deparse-space state))
   )
 
-(defmethod pgqa-deparse-string ((state pgqa-deparse-state) str indent)
+(defun pgqa-deparse-string (state str indent)
   "Write arbitrary string to deparsing output."
 
   (pgqa-deparse-string-prepare state str indent)
@@ -399,27 +353,27 @@ indented."
   ;; pgqa-deparse-string-prepare).
   (if (or
        (string= str "(") (string= str "["))
-      (oset state next-space 0))
+      (nset state next-space 0))
 
-  (oset state result (concat (oref state result) str))
+  (nset state result (concat (nref state result) str))
 
   (let ((str-width (string-width str)))
-    (oset state next-column (+ (oref state next-column) str-width))
+    (nset state next-column (+ (nref state next-column) str-width))
 
     ;; buffer-pos might need to account for the strings added.
-    (if (oref state buffer-pos)
-	(oset state buffer-pos (+ (oref state buffer-pos) str-width))))
+    (if (nref state buffer-pos)
+	(nset state buffer-pos (+ (nref state buffer-pos) str-width))))
 
   ;; clear line-empty if the string contains non-whitespace character.
   (if (string-match "\\S-" str)
-      (oset state line-empty nil)))
+      (nset state line-empty nil)))
 
 ;; Top-level keyword might deserve special attention, e.g. adding tabs between
 ;; itself and the following expression.
 ;;
 ;; `first' indicates that this is the first top-level keyword of the whole
 ;; query.
-(defmethod pgqa-deparse-top-keyword ((state pgqa-deparse-state) keyword first)
+(defun pgqa-deparse-top-keyword (state keyword first)
   "Dump top-level keyword (SELECT, INSERT, FROM, WHERE, etc.)"
 
   (let ((first-offset 0)
@@ -431,14 +385,14 @@ indented."
       (pgqa-deparse-newline state 0)
       ;; No space in front of the keyword, even if the keyword does not cause
       ;; line break itself.
-      (oset state next-space 0))
+      (nset state next-space 0))
 
     ;; The first line of the deparsed query may be indented more than the rest
     ;; (see indent-estimate in pgqa-deparse).
     (if (and pgqa-multiline-query first)
 	(setq first-offset
-	      (- (oref state next-column)
-		 (* (oref state indent) tab-width))))
+	      (- (nref state next-column)
+		 (* (nref state indent) tab-width))))
 
     (if (and pgqa-multiline-query
 	     ;; Make sure the clause is correctly indented.
@@ -451,7 +405,7 @@ indented."
 	      (null pgqa-clause-newline)
 	      pgqa-clause-keyword-right))
 
-	(let* ((indent-top-expr (oref state indent-top-expr)))
+	(let* ((indent-top-expr (nref state indent-top-expr)))
 	  (setq nspaces (- (* indent-top-expr tab-width) (string-width keyword)))
 
 	  ;; Anything wrong about computation of indent-top-expr?
@@ -461,7 +415,7 @@ indented."
 	  ;; No extra space if the next text would exceed fill-column.
 	  (if (and
 	       fill-column
-	       (>= (+ (oref state next-column) nspaces) fill-column))
+	       (>= (+ (nref state next-column) nspaces) fill-column))
 	      (setq nspaces 1))
 
 	  ;; Shorten the space so that the expression (most likely column
@@ -490,18 +444,18 @@ indented."
 
     ;; Separate the clause from the keyword.
     (if nspaces
-	(oset state next-space nspaces))
+	(nset state next-space nspaces))
 
   (if pgqa-clause-newline
       ;; Avoid the single space that pgqa-dump of pgqa-operator class puts in
       ;; front of operators.
-      (oset state next-space 0)))
+      (nset state next-space 0)))
   )
 
 ;; In this subclass the function does not need the `indent' argument - the
-;; base indentation is controlled by (oref state indent). (EIEIO does not
+;; base indentation is controlled by (nref state indent). (EIEIO does not
 ;; allow omitting the argument altogether.)
-(defmethod pgqa-dump ((node pgqa-query) state indent context)
+(defun pgqa-dump-node-query (node state indent context)
   "Turn query into a string."
 
   (pgqa-dump-start node state)
@@ -510,39 +464,39 @@ indented."
       (if pgqa-clause-newline
 	  ;; No need to separate the keyword from the clause using a space, so
 	  ;; no need to adjust indent-top-expr.
-	  (oset state indent-top-expr 1)
+	  (nset state indent-top-expr 1)
 	;; The additional space can affect indent-top-expr.
 	(progn
 	  ;; TODO Put the following into a separate function
 	  (let ((top-clauses)
 		(max-width 0)
 		(indent-expr)
-		(kind (oref node kind)))
-	    (if (oref node target-expr)
+		(kind (nref node kind)))
+	    (if (nref node target-expr)
 		(push "SELECT" top-clauses))
 
-	    (if (oref node into-expr)
+	    (if (nref node into-expr)
 		(push "INTO" top-clauses))
 
-	    (if (oref node target-table)
+	    (if (nref node target-table)
 		(if (string= kind "UPDATE")
 		    (push "UPDATE" top-clauses)
 		  (if (string= kind "INSERT")
 		      (push "INSERT INTO" top-clauses))))
 
-	    (if (oref node from-expr)
-		(let ((fe (oref node from-expr)))
-		  (if (> (length (oref fe from-list)) 0)
+	    (if (nref node from-expr)
+		(let ((fe (nref node from-expr)))
+		  (if (> (length (nref fe from-list)) 0)
 		      (push "FROM" top-clauses))
-		  (if (slot-boundp fe 'qual)
+		  (if (field-boundp fe 'qual)
 		      (push "WHERE" top-clauses))
 		  ))
 
-	    (if (oref node group-by)
+	    (if (nref node group-by)
 	      (push "GROUP BY" top-clauses))
-	    (if (oref node having)
+	    (if (nref node having)
 	      (push "HAVING" top-clauses))
-	    (if (oref node order-by)
+	    (if (nref node order-by)
 	      (push "SORT BY" top-clauses))
 
 	    ;; Find out the maximum length.
@@ -559,7 +513,7 @@ indented."
 		  (+ max-width
 		     (- tab-width (% max-width tab-width))))
 
-	    (oset state indent-top-expr (/ max-width tab-width))))
+	    (nset state indent-top-expr (/ max-width tab-width))))
 	)
     )
 
@@ -569,11 +523,11 @@ indented."
       ;; Extra tab might have been added in front of the clause (to ensure
       ;; that all clauses of the query start at the same position), so all
       ;; lines of the clause must start at that position.
-      (setq indent-clause (oref state indent-top-expr)))
+      (setq indent-clause (nref state indent-top-expr)))
 
-    (if (string= (oref node kind) "SELECT")
-	(let ((te (oref node target-expr))
-	      (ie (oref node into-expr)))
+    (if (string= (nref node kind) "SELECT")
+	(let ((te (nref node target-expr))
+	      (ie (nref node into-expr)))
 	  (pgqa-deparse-top-keyword state "SELECT" t)
 
 	  ;; Enforce line break if necessary.
@@ -590,9 +544,9 @@ indented."
 	      (pgqa-deparse-newline state indent-clause))
 	    (pgqa-dump ie state indent-clause context))))
 
-    (if (string= (oref node kind) "UPDATE")
-	(let ((tt (oref node target-table))
-	      (te (oref node target-expr)))
+    (if (string= (nref node kind) "UPDATE")
+	(let ((tt (nref node target-table))
+	      (te (nref node target-expr)))
 	  (pgqa-deparse-top-keyword state "UPDATE" t)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
@@ -603,27 +557,27 @@ indented."
 	  ;; that might enclose the FROM list entry (e.g. subquery). Since we
 	  ;; have a separate FROM list entry here, handle the alias
 	  ;; individually.
-	  (if (slot-boundp tt 'alias)
-	      (pgqa-dump (oref tt alias) state indent-clause context))
+	  (if (field-boundp tt 'alias)
+	      (pgqa-dump (nref tt alias) state indent-clause context))
 
 	  (pgqa-deparse-top-keyword state "SET" nil)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
 	  (pgqa-dump te state indent-clause context)))
 
-    (if (string= (oref node kind) "INSERT")
-	(let ((tt (oref node target-table))
-	      (te (oref node target-expr))
-	      (ic (oref node insert-cols)))
+    (if (string= (nref node kind) "INSERT")
+	(let ((tt (nref node target-table))
+	      (te (nref node target-expr))
+	      (ic (nref node insert-cols)))
 	  (pgqa-deparse-top-keyword state "INSERT INTO" t)
 	  (if pgqa-clause-newline
 	      (pgqa-deparse-newline state indent-clause))
 	  (pgqa-dump tt state indent-clause context)
 	  (when ic
-	    (oset state next-space 0)
+	    (nset state next-space 0)
 	    (pgqa-deparse-string state "(" indent)
 	    (pgqa-dump ic state indent-clause context)
-	    (oset state next-space 0)
+	    (nset state next-space 0)
 	    (pgqa-deparse-string state ")" indent))
 	  (if te
 	      (pgqa-deparse-top-keyword state "SELECT" nil))
@@ -632,17 +586,17 @@ indented."
 	  (pgqa-dump te state indent-clause context)
 	  ))
 
-    (if (oref node from-expr)
-	(let ((from-expr (oref node from-expr)))
+    (if (nref node from-expr)
+	(let ((from-expr (nref node from-expr)))
 	  ;; Update may or may not have FROM clause.
 	  (pgqa-dump from-expr state 0 context)))
 
-    (if (oref node group-by)
-      (pgqa-dump (oref node group-by) state 0 context))
-    (if (oref node having)
-      (pgqa-dump (oref node having) state 0 context))
-    (if (oref node order-by)
-      (pgqa-dump (oref node order-by) state 0 context))
+    (if (nref node group-by)
+      (pgqa-dump (nref node group-by) state 0 context))
+    (if (nref node having)
+      (pgqa-dump (nref node having) state 0 context))
+    (if (nref node order-by)
+      (pgqa-dump (nref node order-by) state 0 context))
     )
   (pgqa-dump-end node state))
 
@@ -651,32 +605,32 @@ indented."
 ;; join-rhs is t if the node is join RHS, nil if its join LHS or
 ;; an item of the FROM-list.
 (defun pgqa-from-list-entry-needs-parens (node join-rhs)
-  (if (eq (eieio-object-class node) 'pgqa-from-list-entry)
-      (let ((is-join (= (length (oref node args)) 2))
-	    (is-query (string= (oref node kind) "query")))
+  (if (eq (pgqa-object-class-name node) 'from-list-entry)
+      (let ((is-join (= (length (nref node args)) 2))
+	    (is-query (string= (nref node kind) "query")))
 	;; Query needs the parentheses always, join only if it's on the right side
 	;; of another join or if it has an alias.
-	(or is-query (and is-join (or join-rhs (slot-boundp node 'alias))))))
+	(or is-query (and is-join (or join-rhs (field-boundp node 'alias))))))
   )
 
 ;; Return the FROM-list subquery or nil if the entry is something else (table,
 ;; join, etc.).
 (defun pgqa-get-from-list-suquery (fe)
-  (if (and (eq (eieio-object-class fe) 'pgqa-from-list-entry)
-	    (string= (oref fe kind) "query"))
-      (car (oref fe args)))
+  (if (and (eq (pgqa-object-class-name fe) 'from-list-entry)
+	    (string= (nref fe kind) "query"))
+      (car (nref fe args)))
   )
 
-(defmethod pgqa-dump ((node pgqa-from-expr) state indent context)
+(defun pgqa-dump-node-from-expr (node state indent context)
   (pgqa-dump-start node state)
 
-  (let ((from-list (oref node from-list))
+  (let ((from-list (nref node from-list))
 	(indent-clause))
 
     ;; See the related comment in pgqa-dump method of pgqa-query class.
     (if pgqa-clause-newline
 	(setq indent-clause (1+ indent))
-      (setq indent-clause (oref state indent-top-expr)))
+      (setq indent-clause (nref state indent-top-expr)))
 
     ;; INSERT, UPDATE or DELETE statement can have the list empty.
     (if (> (length from-list) 0)
@@ -694,15 +648,15 @@ indented."
 	    (dolist (item from-list)
 	      (if (> i 0)
 		  (progn
-		    (oset state next-space 0)
+		    (nset state next-space 0)
 		    (pgqa-deparse-string state "," indent-clause)
 		    ;; In general, comma should be followed by a space. As for
 		    ;; special cases, we'll set it to zero explicitly below.
 		    (if (null pgqa-join-newline)
-			(oset state next-space 1))))
+			(nset state next-space 1))))
 
 	      (setq parens (pgqa-from-list-entry-needs-parens item nil))
-	      (setq is-join (= (length (oref item args)) 2))
+	      (setq is-join (= (length (nref item args)) 2))
 	      (setq fe-query (pgqa-get-from-list-suquery item))
 
 	      ;; XXX Can we do anything better than breaking the line if
@@ -719,21 +673,21 @@ indented."
 		      (> i 0)
 		      (or (and parens pgqa-multiline-query) pgqa-clause-item-newline
 			  (and is-join pgqa-join-newline))
-		      (null (oref state line-empty)))))
+		      (null (nref state line-empty)))))
 
 	      (if newline
 		  (pgqa-deparse-newline state indent-clause))
 
 	      ;; Set next-space to 0 to avoid unnecessary space, or even
 	      ;; newline in the case of a join.
-	      (if (> (oref state next-space) 0)
+	      (if (> (nref state next-space) 0)
 		  (if (or parens is-join pgqa-clause-item-newline)
 		      (progn
 			;; Only apply the space if non-empty line continues
 			;; here.
-			(if (null (oref state line-empty))
+			(if (null (nref state line-empty))
 			    (pgqa-deparse-space state))
-			(oset state next-space 0))
+			(nset state next-space 0))
 		    )
 		)
 
@@ -741,44 +695,44 @@ indented."
 		  (pgqa-deparse-string state "(" indent))
 
 	      (if fe-query
-		  (pgqa-dump-subquery (car (oref item args))
+		  (pgqa-dump-subquery (car (nref item args))
 					     state indent-clause context)
 		(pgqa-dump-maybe-insertion item state indent-clause context))
 
               (if parens
                   (progn
-                    (oset state next-space 0)
+                    (nset state next-space 0)
                     (pgqa-deparse-string state ")" indent-clause)))
 
-	      (if (slot-boundp item 'alias)
-		  (pgqa-dump (oref item alias) state indent-clause context))
+	      (if (field-boundp item 'alias)
+		  (pgqa-dump (nref item alias) state indent-clause context))
 	      (setq i (1+ i)))
 	    )
 	  )
       )
     )
 
-  (if (slot-boundp node 'qual)
+  (if (field-boundp node 'qual)
       (let ((indent-clause))
 	;; Like above. XXX Should the whole body of the function be wrapped in
 	;; an extra "let" construct, which initializes the variable only
 	;; once?)
 	(if pgqa-clause-newline
 	    (setq indent-clause (1+ indent))
-	  (setq indent-clause (oref state indent-top-expr)))
+	  (setq indent-clause (nref state indent-top-expr)))
 
 	;; `space' should be up-to-date as the FROM clause is mandatory.
 	(pgqa-deparse-top-keyword state "WHERE" nil)
 	(if pgqa-clause-newline
 	    (pgqa-deparse-newline state indent-clause))
-	(pgqa-dump (oref node qual) state indent-clause context)))
+	(pgqa-dump (nref node qual) state indent-clause context)))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-from-list-entry) state indent context)
+(defun pgqa-dump-node-from-list-entry (node state indent context)
   "Print out FROM list entry (table, join, subquery, etc.)."
 
   (pgqa-dump-start node state)
-  (let* ((args (oref node args))
+  (let* ((args (nref node args))
 	 (nargs (length args))
 	 (is-join (= nargs 2))
 	 (arg (car args))
@@ -788,7 +742,7 @@ indented."
 	 ;; If this happens to be a join nested in another one, that upper
 	 ;; join might use next-space to indicate that it already took care of
 	 ;; the newline.
-	 (no-space (and is-join (= (oref state next-space) 0))))
+	 (no-space (and is-join (= (nref state next-space) 0))))
 
     (cl-assert (or (= nargs 1) (= nargs 2)))
 
@@ -811,7 +765,7 @@ indented."
 	       (or parens pgqa-join-newline)
 	       ;; Only break the line if it hasn't just happened for any
 	       ;; reason.
-	       (null (oref state line-empty))
+	       (null (nref state line-empty))
 	       ;; The purpose of no-space is explained above.
 	       (null no-space)))
 
@@ -819,14 +773,14 @@ indented."
 	    (progn
 	      ;; TODO Shouldn't pgqa-deparse-newline set next-space to zero?
 	      (pgqa-deparse-newline state indent)
-	      (oset state next-space 0)))
+	      (nset state next-space 0)))
 
 	(if parens
 	    (progn
 	      ;; There should be no space in front of the next character, but
 	      ;; we also set next-space to zero to indicate that nested entry
 	      ;; should not be preceded by a newline.
-	      (oset state next-space 0)
+	      (nset state next-space 0)
 
 	      (pgqa-deparse-string state "(" indent)))
 
@@ -838,13 +792,13 @@ indented."
 
 	(if parens
 	    (progn
-	      (oset state next-space 0)
+	      (nset state next-space 0)
 	      (pgqa-deparse-string state ")" indent)))
 
 	;; Print the alias separate so that it does not appear inside the
 	;; parentheses.
-	(if (slot-boundp arg 'alias)
-	    (pgqa-dump (oref arg alias) state indent context))
+	(if (field-boundp arg 'alias)
+	    (pgqa-dump (nref arg alias) state indent context))
 	)
       )
 
@@ -852,10 +806,10 @@ indented."
 	(progn
 	  (if pgqa-multiline-join
 	      (progn
-		(oset state next-space 0)
+		(nset state next-space 0)
 		(pgqa-deparse-newline state indent)))
 
-	  (let ((kind (oref node kind)))
+	  (let ((kind (nref node kind)))
 	    (if kind
 		(pgqa-deparse-string state (upcase kind) indent)))
 	  (pgqa-deparse-string state "JOIN" indent)
@@ -870,11 +824,11 @@ indented."
 		       (or parens pgqa-join-newline)
 		       ;; Only break the line if it hasn't just happened for
 		       ;; any reason.
-		       (null (oref state line-empty))))
+		       (null (nref state line-empty))))
 
 	    (if newline
 		(progn
-		  (oset state next-space 0)
+		  (nset state next-space 0)
 		  (pgqa-deparse-newline state indent)))
 
 	    (if parens
@@ -888,17 +842,17 @@ indented."
 
 	    (if parens
 		(progn
-		  (oset state next-space 0)
+		  (nset state next-space 0)
 		  (pgqa-deparse-string state ")" indent)))
 
 	    ;; pgqa-dump-subquery couldn't print the alias because thus
 	    ;; it'd appear inside the parentheses.
-	    (if (slot-boundp arg 'alias)
-		(pgqa-dump (oref arg alias) state indent context)))
+	    (if (field-boundp arg 'alias)
+		(pgqa-dump (nref arg alias) state indent context)))
 
 	  (pgqa-deparse-string state "ON" indent)
 
-	  (pgqa-dump (oref node qual) state
+	  (pgqa-dump (nref node qual) state
 		     (if pgqa-multiline-join (1+ indent) indent) context)))
     )
   (pgqa-dump-end node state))
@@ -915,53 +869,53 @@ indented."
 	;; init-col-src of 1 stands for the opening parenthesis.
 	(progn
 	  (setq state-loc (pgqa-init-deparse-state
-			   (+ (oref state indent) indent) 1 t
-			   (oref state buffer-pos)))
-	  (oset state-loc next-column (oref state next-column))
-	  (oset state-loc result (oref state result))))
+			   (+ (nref state indent) indent) 1 t
+			   (nref state buffer-pos)))
+	  (nset state-loc next-column (nref state next-column))
+	  (nset state-loc result (nref state result))))
 
     (pgqa-dump query state-loc 0 context)
-    (oset state result (oref state-loc result))
+    (nset state result (nref state-loc result))
 
     (if pgqa-multiline-query
 	(progn
-	  (oset state next-column (oref state-loc next-column))
-	  (oset state buffer-pos (oref state-loc buffer-pos)))))
+	  (nset state next-column (nref state-loc next-column))
+	  (nset state buffer-pos (nref state-loc buffer-pos)))))
 
-  (oset state next-space 0)
+  (nset state next-space 0)
 )
 
-(defmethod pgqa-dump ((node pgqa-from-list-entry-alias) state indent context)
+(defun pgqa-dump-node-from-list-entry-alias (node state indent context)
   "Turn alias into a string."
   (if pgqa-print-as
       (pgqa-deparse-string state "AS" indent))
   (pgqa-dump-start node state)
-  (pgqa-dump (oref node name) state indent context)
+  (pgqa-dump (nref node name) state indent context)
   ;; Print out argument list if there is some.
-  (when (slot-boundp node 'cols)
+  (when (field-boundp node 'cols)
     ;; No space in front of the left parenthesis.
-    (oset state next-space 0)
+    (nset state next-space 0)
     (pgqa-deparse-string state "(" indent)
-    (pgqa-dump (oref node cols) state indent context)
+    (pgqa-dump (nref node cols) state indent context)
     ;; No space in front of the right parenthesis.
-    (oset state next-space 0)
+    (nset state next-space 0)
     (pgqa-deparse-string state ")" indent))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-top-clause) state indent context)
+(defun pgqa-dump-node-top-clause (node state indent context)
   (pgqa-dump-start node state)
 
   (let* ((indent-clause)
-	 (cn (eieio-object-class-name node))
+	 (cn (pgqa-object-class-name node))
 	 (kwd)
-	 (expr (oref node expr)))
+	 (expr (nref node expr)))
 
     (setq kwd
-	  (if (eq cn 'pgqa-group-clause)
+	  (if (eq cn 'group-clause)
 	      "GROUP BY"
-	    (if (eq cn 'pgqa-having-clause)
+	    (if (eq cn 'having-clause)
 		"HAVING"
-	      (if (eq cn 'pgqa-sort-clause)
+	      (if (eq cn 'sort-clause)
 		  "ORDER BY"
 		(error
 		 (format "Unrecognized top level expression class %s." cn))))))
@@ -971,7 +925,7 @@ indented."
     ;; See the related comment in pgqa-dump method of pgqa-query class.
     (if pgqa-clause-newline
 	(setq indent-clause (1+ indent))
-      (setq indent-clause (oref state indent-top-expr)))
+      (setq indent-clause (nref state indent-top-expr)))
 
     (if pgqa-clause-newline
 	(pgqa-deparse-newline state indent-clause))
@@ -979,97 +933,97 @@ indented."
     (pgqa-dump expr state indent-clause context))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-func-call) state indent context)
+(defun pgqa-dump-node-func-call (node state indent context)
   "Print out function call"
 
   ;; Dump the function name and use pgqa-dump-start / pgqa-dump-end to mark
   ;; set the region of the operator string. This is needed so we can
   ;; eventually assign face to the string.
-  (pgqa-dump-start (nth 0 (oref node gui)) state)
-  (pgqa-dump (oref node name) state indent context)
-  (pgqa-dump-end (nth 0 (oref node gui)) state)
+  (pgqa-dump-start (nth 0 (nref node gui)) state)
+  (pgqa-dump (nref node name) state indent context)
+  (pgqa-dump-end (nth 0 (nref node gui)) state)
 
   ;; No space between function name and the parenthesis.
-  (oset state next-space 0)
+  (nset state next-space 0)
 
   ;; Adjust the GUI node of the left parenthesis.
-  (pgqa-dump-start (nth 1 (oref node gui)) state)
+  (pgqa-dump-start (nth 1 (nref node gui)) state)
   (pgqa-deparse-string state "(" indent)
-  (pgqa-dump-end (nth 1 (oref node gui)) state)
+  (pgqa-dump-end (nth 1 (nref node gui)) state)
 
-  (let ((args (oref node args)))
+  (let ((args (nref node args)))
     (if (> (length args) 0)
 	(pgqa-dump args state indent context)))
   ;; Likewise, no space after.
-  (oset state next-space 0)
+  (nset state next-space 0)
 
   ;; Adjust the GUI node of the right parenthesis.
-  (pgqa-dump-start (nth 2 (oref node gui)) state)
+  (pgqa-dump-start (nth 2 (nref node gui)) state)
   (pgqa-deparse-string state ")" indent)
-  (pgqa-dump-end (nth 2 (oref node gui)) state)
+  (pgqa-dump-end (nth 2 (nref node gui)) state)
 )
 
 
-(defmethod pgqa-dump ((node pgqa-string) state indent context)
+(defun pgqa-dump-node-string (node state indent context)
   "Dump a string constant."
 
   (pgqa-dump-start node state)
 
-  (let ((str (oref node value)))
+  (let ((str (nref node value)))
     ;; If we're converting query to SQL string, string constants must be
     ;; quoted.
     (if (and context
-	     (eq (eieio-object-class-name context)
-		 'pgqa-string-to-query-context))
+	     (eq (pgqa-object-class-name context)
+		 'string-to-query-context))
 	(setq str (format "'%s'" str)))
     (pgqa-deparse-string state str indent))
 
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-number) state indent context)
+(defun pgqa-dump-node-number (node state indent context)
   "Turn number into a string."
 
   (pgqa-dump-start node state)
 
-  (let ((str (oref node value)))
+  (let ((str (nref node value)))
     (pgqa-deparse-string state str indent))
 
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-obj) state indent context)
+(defun pgqa-dump-node-obj (node state indent context)
   "Turn an SQL object into a string."
 
   (pgqa-dump-start node state)
-  (let ((str (mapconcat 'format (oref node args) ".")))
+  (let ((str (mapconcat 'format (nref node args) ".")))
     (pgqa-deparse-string state str indent))
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-data-type) state indent context)
+(defun pgqa-dump-node-data-type (node state indent context)
   "Turn data type into a string."
 
   (pgqa-dump-start node state)
-  (dolist (i (oref node args))
+  (dolist (i (nref node args))
     (pgqa-dump i state indent context))
 
   (let ((i 0)
-	(dims (oref node dims)))
+	(dims (nref node dims)))
     (while (< i dims)
-      (oset state next-space 0)
+      (nset state next-space 0)
       (pgqa-deparse-string state "[]" indent)
       (setq i (1+ i)))
     )
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-case) state indent context)
+(defun pgqa-dump-node-case (node state indent context)
   "Print out the CASE expression."
 
   (pgqa-dump-start node state)
 
   ;; The multi-line output should start exactly at the indentation which is
   ;; determined by the indent argument, so new line is needed.
-  (when (and pgqa-multiline-case (null (oref state line-empty)))
+  (when (and pgqa-multiline-case (null (nref state line-empty)))
     (pgqa-deparse-newline state indent)
-    (oset state next-space 0))
+    (nset state next-space 0))
 
   (pgqa-deparse-string state "CASE" indent)
 
@@ -1077,35 +1031,35 @@ indented."
     (if pgqa-multiline-case
       (setq indent-2 (1+ indent-2)))
 
-    (if (oref node arg)
+    (if (nref node arg)
 	;; Even the argument deserves extra indentation, in case it spans
 	;; multiple lines.
-	(pgqa-dump (oref node arg) state indent-2 context))
+	(pgqa-dump (nref node arg) state indent-2 context))
 
-    (dolist (branch (oref node branches))
+    (dolist (branch (nref node branches))
       (when pgqa-multiline-case
 	(pgqa-deparse-newline state indent-2)
-	(oset state next-space 0))
+	(nset state next-space 0))
       (pgqa-dump branch state indent-2 context))
 
-    (when (slot-boundp node 'else)
+    (when (field-boundp node 'else)
       (when pgqa-multiline-case
 	(pgqa-deparse-newline state indent-2)
-	(oset state next-space 0))
+	(nset state next-space 0))
       (pgqa-deparse-string state "ELSE" indent-2)
-      (pgqa-dump (oref node else) state indent-2 context))
+      (pgqa-dump (nref node else) state indent-2 context))
     )
   (when pgqa-multiline-case
     (pgqa-deparse-newline state indent)
-    (oset state next-space 0))
+    (nset state next-space 0))
   (pgqa-deparse-string state "END" indent)
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-case-branch) state indent context)
+(defun pgqa-dump-node-case-branch (node state indent context)
   "Print out a single branch (WHEN ... THEN ...) of the CASE expression."
 
   (pgqa-dump-start node state)
-  (let* ((args (oref node args))
+  (let* ((args (nref node args))
 	 (when-expr (car args))
 	 (then-expr (car (cdr args)))
 	 (indent-2 indent))
@@ -1121,7 +1075,7 @@ indented."
 
     (when pgqa-multiline-case-branch
       (pgqa-deparse-newline state indent)
-      (oset state next-space 0))
+      (nset state next-space 0))
 
     (pgqa-deparse-string state "THEN" indent)
     (pgqa-dump then-expr state indent-2 context))
@@ -1138,16 +1092,16 @@ indented."
   (if
       (or
        ;; Query as an argument should always be parenthesized.
-       (eq (eieio-object-class arg) 'pgqa-query)
+       (eq (pgqa-object-class-name arg) 'query)
 
        ;; Sublink can have either query or an (array) expression as an
        ;; argument, both of which should always be parenthesized.
-       (eq (eieio-object-class node) 'pgqa-sublink))
+       (eq (pgqa-object-class-name node) 'sublink))
       t
-    (let ((prec (oref node prec))
+    (let ((prec (nref node prec))
 	  (prec-child
-	   (if (object-of-class-p arg pgqa-operator)
-	       (oref arg prec))))
+	   (if (pgqa-object-of-class-p arg 'operator)
+	       (nref arg prec))))
       (and prec prec-child (> prec prec-child))))
   )
 
@@ -1156,14 +1110,14 @@ indented."
 
   (if (and pgqa-multiline-operator
 	   (or
-	    (object-of-class-p node 'pgqa-operator)
+	    (pgqa-object-of-class-p node 'operator)
 	    (and
 	     pgqa-multiline-case
-	     (object-of-class-p node 'pgqa-case))))
+	     (pgqa-object-of-class-p node 'case))))
 
       ;; List is not a multi-line operator as such, although its arguments
       ;; can be.
-      (null (object-of-class-p node 'pgqa-node-list))
+      (null (pgqa-object-of-class-p node 'node-list))
     )
   )
 
@@ -1171,40 +1125,40 @@ indented."
 (defun pgqa-indent-operator-first-argument (state indent arg-idx)
   "Prepare position for the first argument of a multiline operator."
 
-  (let* ((s (oref state result))
+  (let* ((s (nref state result))
 	 (i (1- (length s))))
     (if
 	;; No duplicate newline if we already have one.
-	(and pgqa-clause-newline (= arg-idx 0) (oref state line-empty))
+	(and pgqa-clause-newline (= arg-idx 0) (nref state line-empty))
 	(let ((indent-extra
 	       (-
-		;; indent argument of the function is relative to (oref state
+		;; indent argument of the function is relative to (nref state
 		;; indent), so compute "absolute value".
-		(+ (oref state indent) indent)
-		(/ (oref state next-column) tab-width)))
+		(+ (nref state indent) indent)
+		(/ (nref state next-column) tab-width)))
 	      (indent-extra-spaces))
 	  ;; indent is for the operator, so add 1 more level for the argument.
 	  (setq indent-extra (1+ indent-extra))
 	  (setq indent-extra-spaces (* indent-extra tab-width))
-	  (oset state result
-		(concat (oref state result)
+	  (nset state result
+		(concat (nref state result)
 			(make-string indent-extra-spaces 32)))
-	  (if (oref state buffer-pos)
-	      (oset state buffer-pos (+ (oref state buffer-pos)
+	  (if (nref state buffer-pos)
+	      (nset state buffer-pos (+ (nref state buffer-pos)
 					indent-extra-spaces))))
       (progn
 	(pgqa-deparse-newline state (1+ indent))
-	(oset state next-space 0))))
+	(nset state next-space 0))))
   )
 
-(defmethod pgqa-dump ((node pgqa-operator) state indent context)
+(defun pgqa-dump-node-operator (node state indent context)
   "Turn operator expression into a string."
 
   (pgqa-dump-start node state)
-  (let* ((args (oref node args))
+  (let* ((args (nref node args))
 	 (nargs (length args))
-	 (op (oref node op))
-	 (is-list (object-of-class-p node 'pgqa-node-list))
+	 (op (nref node op))
+	 (is-list (pgqa-object-of-class-p node 'node-list))
 	 (is-unary
 	  (null
 	   (or (cdr args) is-list)))
@@ -1219,21 +1173,21 @@ indented."
     (dolist (arg args)
       (let* ((parens (pgqa-child-op-needs-parens node arg))
 	     (state-backup)
-	     (arg-is-operator (object-of-class-p arg 'pgqa-operator))
-	     (arg-is-list (object-of-class-p arg 'pgqa-node-list))
-	     (arg-is-te (eq (eieio-object-class arg) 'pgqa-target-entry))
+	     (arg-is-operator (pgqa-object-of-class-p arg 'operator))
+	     (arg-is-list (pgqa-object-of-class-p arg 'node-list))
+	     (arg-is-te (eq (pgqa-object-class-name arg) 'target-entry))
 	     ;; FROM list entry?
-	     (arg-is-fe (eq (eieio-object-class arg) 'pgqa-from-list-entry))
-	     (arg-is-query (eq (eieio-object-class arg) 'pgqa-query))
+	     (arg-is-fe (eq (pgqa-object-class-name arg) 'from-list-entry))
+	     (arg-is-query (eq (pgqa-object-class-name arg) 'query))
 	     (arg-multiline)
 	     (indent-arg indent)
-	     (gui (oref node gui)))
+	     (gui (nref node gui)))
 
 	(if arg-is-te
-	    (setq arg-multiline (pgqa-is-multiline-operator (oref arg expr)))
+	    (setq arg-multiline (pgqa-is-multiline-operator (nref arg expr)))
 	  (setq arg-multiline (pgqa-is-multiline-operator arg)))
 
-	(if (or (and is-unary (null (oref node postfix))) (> i 0))
+	(if (or (and is-unary (null (nref node postfix))) (> i 0))
 	    (let ((omit-space))
 
 	      ;; Never put space in front of comma or cast operator.
@@ -1245,7 +1199,7 @@ indented."
 		(setq omit-space t))
 
 	      (if omit-space
-	      	  (oset state next-space 0))
+	      	  (nset state next-space 0))
 
 	      ;; BETWEEN-AND operator has 2 keywords, and "gui" is a 2-element
 	      ;; list containing one node per keyword.
@@ -1271,7 +1225,7 @@ indented."
 	      ;; Cast operator (::) is special in that it should not be
 	      ;; separated from the target type by space.
 	      (if is-cast
-		  (oset state next-space 0))
+		  (nset state next-space 0))
 
 	      (if gui
 		  (pgqa-dump-end gui state)))
@@ -1298,7 +1252,7 @@ indented."
 		  ;; line. Again, if the argument of the unary operator is
 		  ;; operator itself (which includes parentheses), it'll take
 		  ;; care of the preparation itself.
-		  (or (> (length args) 1) (oref node postfix))
+		  (or (> (length args) 1) (nref node postfix))
 		  )
 		 )
 		(pgqa-indent-operator-first-argument state indent i)
@@ -1335,12 +1289,12 @@ indented."
 
 	       ;; Another reason to break the line is a query in an expression
 	       ;; (e.g. IN). If we didn't break the line here, the first line
-	       ;; (typically SELECT) whould be much more indented than the
+	       ;; (typically SELECT) would be much more indented than the
 	       ;; following lines.
 	       (and pgqa-multiline-query arg-is-query))
 
 	    (pgqa-deparse-newline state indent)
-	    (oset state next-space 0))
+	    (nset state next-space 0))
 	  )
 
 	(when parens
@@ -1348,11 +1302,11 @@ indented."
 	  ;; there's no space between the sublink keyword and the left
 	  ;; parenthesis. XXX Consider customization variable that allows such
 	  ;; a space.
-	  (if (eq (eieio-object-class node) 'pgqa-sublink)
-	      (oset state next-space 0))
+	  (if (eq (pgqa-object-class-name node) 'sublink)
+	      (nset state next-space 0))
 	  (pgqa-deparse-string state "(" indent)
 	  ;; No space, whatever follows "(".
-	  (oset state next-space 0))
+	  (nset state next-space 0))
 
 	;; Comma needs special treatment because it doesn't look nice if it's
 	;; the first character on a line.
@@ -1382,7 +1336,7 @@ indented."
 	    ;; decreased by one. That should make the argument appear on the
 	    ;; new line too.
 	    (and
-	     (>= (oref state next-column) fill-column)
+	     (>= (nref state next-column) fill-column)
 	     (< i (1- nargs)))
 
 	  (pgqa-deparse-state-set-attrs state state-backup)
@@ -1406,7 +1360,7 @@ indented."
 		   ;;
 		   ;; TODO Verify the behavior when the last expression of the
 		   ;; row is a multi-line operator.
-		   (or (null arg-is-list) (= (length (oref arg args)) 1))
+		   (or (null arg-is-list) (= (length (nref arg args)) 1))
 
 		   ;; Subquery in an operator should have both opening and
 		   ;; closing parenthesis attached tightly to it, just like it
@@ -1414,19 +1368,19 @@ indented."
 		   (null arg-is-query))
 	    (pgqa-deparse-newline state (1+ indent)))
 	  ;; Never space in front of ")".
-	  (oset state next-space 0)
+	  (nset state next-space 0)
 	  (pgqa-deparse-string state ")" indent))
 
-	(when (and is-unary (oref node postfix))
+	(when (and is-unary (nref node postfix))
 	  ;; TODO This part appears above for binary and unary prefix
 	  ;; operators. Move it into a new function (pgqa-deparse-op-string?)
-	  (if (oref node gui)
-	      (pgqa-dump-start-gui (oref node gui) state))
+	  (if (nref node gui)
+	      (pgqa-dump-start-gui (nref node gui) state))
 
 	  (pgqa-deparse-string state op indent)
 
-	  (if (oref node gui)
-	      (pgqa-dump-end-gui (oref node gui) state)))
+	  (if (nref node gui)
+	      (pgqa-dump-end-gui (nref node gui) state)))
 
 	(setq i (1+ i))
 
@@ -1435,33 +1389,33 @@ indented."
     )
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-target-entry) state indent context)
+(defun pgqa-dump-node-target-entry (node state indent context)
   "Turn target list entry into a string."
 
   (pgqa-dump-start node state)
-  (pgqa-dump (oref node expr) state indent context)
+  (pgqa-dump (nref node expr) state indent context)
 
-  (when (slot-boundp node 'alias)
+  (when (field-boundp node 'alias)
     (if pgqa-print-as
 	(pgqa-deparse-string state "AS" indent))
-    (pgqa-dump (oref node alias) state indent context))
+    (pgqa-dump (nref node alias) state indent context))
 
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-alias) state indent context)
+(defun pgqa-dump-node-alias (node state indent context)
   "Turn target list entry alias into a string."
 
   (pgqa-dump-start node state)
-  (pgqa-deparse-string state (oref node name) indent)
+  (pgqa-deparse-string state (nref node name) indent)
   (pgqa-dump-end node state))
 
-(defmethod pgqa-dump ((node pgqa-alias-arg) state indent context)
+(defun pgqa-dump-node-alias-arg (node state indent context)
   "Turn an argument of a target list entry alias into a string."
 
   (pgqa-dump-start node state)
-  (pgqa-deparse-string state (oref node var) indent)
-  (if (slot-boundp node 'datatype)
-      (pgqa-dump (oref node datatype) state indent context))
+  (pgqa-deparse-string state (nref node var) indent)
+  (if (field-boundp node 'datatype)
+      (pgqa-dump (nref node datatype) state indent context))
   (pgqa-dump-end node state))
 
 (provide 'pgqa-dump)
