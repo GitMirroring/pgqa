@@ -323,7 +323,7 @@
 
       ;; Create a symbol for the class so it can be accessed later. The "pgqa"
       ;; prefix is added to reduce risk of conflict with other symbols.
-      (let ((clas-sym))
+      (let ((class-sym))
 	(setq class-sym (intern (format "pgqa-%s" classname))) ;
 	;; The class itself is the symbol value.
 	(set class-sym class))
