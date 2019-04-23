@@ -25,9 +25,8 @@
 (require 'pgqa-analyze)
 ;; pgqa-dump-raw contains macros.
 (eval-when-compile
-  (require 'pgqa-dump-raw))
-
-(require 'pgqa-node-api)
+  (require 'pgqa-dump-raw)
+  (require 'pgqa-node-api))
 
 (defgroup pgqa nil
   "PGQA mode user settings."
@@ -438,7 +437,7 @@ batch mode"))
 ;; replaced with a new one that starts with the 2nd element, etc.
 (defun pgqa-assign-insertions-to-nodes (query insertions)
   "Assign an insertion key to each node that is contained in the insertion"
-  (pgqa-node-walk query 'pgqa-assign-insertion-to-node insertions))
+  (pgqa-walk query 'pgqa-assign-insertion-to-node insertions))
 
 (defun pgqa-assign-insertion-to-node (node context)
   "Assign an insertion key to a single node if matching insertion exists."
@@ -497,7 +496,7 @@ batch mode"))
   just-formatted query."
 
   (let ((context (vector nil)))
-    (pgqa-node-walk query 'pgqa-adjust-insertion context)))
+    (pgqa-walk query 'pgqa-adjust-insertion context)))
 
 ;; context contains the insertion key of the previous node. It's pased a as
 ;; single-element vector so it can be used as both input and output argument
@@ -803,8 +802,8 @@ other parts of the query parts by SQL concatenation operator."
     ;; The `matched' list is for output.
     (setq context (vector ins-start ins-end matched))
 
-    (pgqa-node-walk pgqa-query-tree 'pgqa-find-insertion-candidates
-		    context)
+    (pgqa-walk pgqa-query-tree 'pgqa-find-insertion-candidates
+	       context)
 
     ;; Insertion can only be created if exactly one node matches.
     (setq matched (elt context 2))

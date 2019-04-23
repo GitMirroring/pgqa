@@ -15,6 +15,19 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
+;; Keep byte compiler quitet.
+(defvar pgqa-class-field-name)
+(defvar pgqa-class-field-parent)
+(defvar pgqa-class-field-fields)
+(defvar pgqa-class-field-defaults)
+(defvar pgqa-class-field-methods)
+(defvar pgqa-class-method-dump-raw)
+(defvar pgqa-class-method-dump-node)
+(defvar pgqa-class-method-walk)
+(defvar pgqa-class-method-analyze)
+(defvar pgqa-object-field-class)
+(defvar pgqa-object-field-fields)
+
 ;; Make a new instance of class, and set its fields as requested.
 (defun make-instance (class &rest fields)
   (let (
@@ -137,7 +150,6 @@
   (let ((obj-class (aref node pgqa-object-field-class))
 	(i t)
 	(match nil))
-    (aref obj-class pgqa-class-field-name)
 
     (while i
       (if (null (eq (aref obj-class pgqa-class-field-name) class))

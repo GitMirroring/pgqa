@@ -15,7 +15,22 @@
 ;; You should have received a copy of the GNU General Public License qalong
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
-(require 'pgqa-node-api)
+(eval-when-compile
+  (require 'pgqa-node-api))
+
+;; Keep byte compiler quitet.
+(defvar pgqa-class-field-name)
+(defvar pgqa-class-field-parent)
+(defvar pgqa-class-field-fields)
+(defvar pgqa-class-field-defaults)
+(defvar pgqa-class-field-methods)
+(defvar pgqa-class-method-dump-raw)
+(defvar pgqa-class-method-dump-node)
+(defvar pgqa-class-method-walk)
+(defvar pgqa-class-method-analyze)
+(defvar pgqa-object-field-class)
+(defvar pgqa-object-field-fields)
+(defvar pgqa-log-buffer)
 
 (defun pgqa-show-problems (problems buffer)
   "Show problems in the appropriate buffer."

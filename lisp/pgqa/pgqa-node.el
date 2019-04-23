@@ -38,8 +38,10 @@
 ;;	methods in preprocessed class, see below.
 
 (require 'pgqa-node-impl)
-(require 'pgqa-node-api)
 (require 'pgqa-dump-raw)
+
+(eval-when-compile
+  (require 'pgqa-node-api))
 
 ;; `pgqa-class-hash' contains the class hierarchy preprocessed so that the
 ;; classes can be instantiated.
@@ -122,6 +124,7 @@
 	(parent-name)
 	(parent-raw)
 	(parents-raw)
+	(parent)
 	(attrhash (make-hash-table))
 	(defhash (make-hash-table)))
 
@@ -196,8 +199,7 @@
     (dolist (class-raw pgqa-class-list)
       (setq classname (car class-raw))
       (setq class (gethash classname result))
-      (let ((parent)
-	    (chain)
+      (let ((chain)
 	    (attrs)
 	    (attrs-all)
 	    (defs)
@@ -344,6 +346,9 @@
 ;;	value assigned at object creation time.)
 (defconst pgqa-object-field-class 0)
 (defconst pgqa-object-field-fields 1)
+
+;; Keep byte compiler quiet.
+(defvar pgqa-gui-node)
 
 ;; TODO Generate function like this automatically for each class.
 (defun pgqa-gui-node (&rest fields)

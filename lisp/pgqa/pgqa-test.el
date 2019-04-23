@@ -16,7 +16,8 @@
 ;; with PGQA. If not, see <http://www.gnu.org/licenses/>.
 
 (require 'pgqa)
-(require 'pgqa-node-api)
+(eval-when-compile
+  (require 'pgqa-node-api))
 
 (defun pgqa-run-single-formatting-test (&optional indent)
   (let ((state))
@@ -25,7 +26,7 @@
     (setq state (pgqa-deparse-batch indent))
     (princ (nref state result))))
 
-(defun prepare-next-test ()
+(defun prepare-next-test (input-text)
   (erase-buffer)
   (insert input-text)
   (pgqa-mode))
@@ -48,7 +49,7 @@ batch mode"))
 
     (pgqa-run-single-formatting-test)
 
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join nil)
     (setq pgqa-join-newline nil)
@@ -56,7 +57,7 @@ batch mode"))
     (princ "\n\n")
     (pgqa-run-single-formatting-test)
 
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline nil)
@@ -64,7 +65,7 @@ batch mode"))
     (princ "\n\n")
     (pgqa-run-single-formatting-test)
 
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)
@@ -72,7 +73,7 @@ batch mode"))
     (princ "\n\n")
     (pgqa-run-single-formatting-test)
 
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)
@@ -89,7 +90,7 @@ batch mode"))
     (pgqa-run-single-formatting-test)
 
     ;; pgqa-clause-newline with pgqa-multiline-operator not set.
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)
@@ -99,7 +100,7 @@ batch mode"))
     (pgqa-run-single-formatting-test)
 
     ;; pgqa-clause-newline with pgqa-multiline-operator set.
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)
@@ -111,7 +112,7 @@ batch mode"))
     (princ "\n\n")
     (pgqa-run-single-formatting-test)
 
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq tab-width 4)
     (princ "\n\n")
     (pgqa-run-single-formatting-test)
@@ -123,7 +124,7 @@ batch mode"))
     ;; (e.g. GROUP BY) reaches behind the first tab position, 2. all the lines
     ;; of the clause obey this indentation - this is why we adjust fill-column
     ;; too.
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq tab-width 4)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
@@ -135,7 +136,7 @@ batch mode"))
     (pgqa-run-single-formatting-test)
 
     ;; pgqa-clause-item-newline
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-query t)
     (setq pgqa-multiline-join t)
     (setq pgqa-join-newline t)
@@ -146,7 +147,7 @@ batch mode"))
     (pgqa-run-single-formatting-test)
 
     ;; The same, with pgqa-multiline-operator set.
-    (prepare-next-test)
+    (prepare-next-test input-text)
     (setq pgqa-multiline-case t)
     (setq pgqa-multiline-case-branch t)
     (setq pgqa-multiline-operator t)

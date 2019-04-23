@@ -18,12 +18,27 @@
 ;; This module prints the query tree in machine readable format.
 
 (eval-when-compile
-  (require 'subr-x))
+  (require 'subr-x)
+  (require 'pgqa-node-api))
 
-(require 'pgqa-node-api)
+;; Keep byte compiler quitet.
+(defvar pgqa-class-field-name)
+(defvar pgqa-class-field-parent)
+(defvar pgqa-class-field-fields)
+(defvar pgqa-class-field-defaults)
+(defvar pgqa-class-field-methods)
+(defvar pgqa-class-method-dump-raw)
+(defvar pgqa-class-method-dump-node)
+(defvar pgqa-class-method-walk)
+(defvar pgqa-class-method-analyze)
+(defvar pgqa-object-field-class)
+(defvar pgqa-object-field-fields)
 
 (defcustom pgqa-query-tree-print-region t
-  "If non-nil, the output of `pgqa-dump-raw' contains node region info.")
+  "If non-nil, the output of `pgqa-dump-raw' contains node region info."
+
+  :type 'boolean
+  :group 'pgqa)
 
 ;; The entry point to call pgqa-dump-raw-... object method.
 (defun pgqa-dump-raw (node state indent)
