@@ -55,8 +55,8 @@
 	    ;; Is this a valid field of the class?
 	    (setq key-valid (member key class-fields))
 	    (unless key-valid
-	      (error (format "class '%s does not have key '%s"
-			     class-name key)))
+	      (error (format "class '%s does not have field '%s"
+			     (aref class pgqa-class-field-name) key)))
 
 	    ;; Set the field value.
 	    (puthash key value values))
