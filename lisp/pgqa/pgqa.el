@@ -690,7 +690,7 @@ SQL string."
 	    ;; insertion in the new query, as opposed to the token positions
 	    ;; in the source string.
 	    (setq insertion (make-instance
-			     'pgqa-query-string-insertion
+			     pgqa-query-string-insertion
 			     :key str
 			     :start pos-query
 			     :end (+ pos-query str-width)))
@@ -859,7 +859,7 @@ other parts of the query parts by SQL concatenation operator."
 
     ;; Create the new insertion.
     (setq insertion-new (make-instance
-			 'pgqa-query-string-insertion
+			 pgqa-query-string-insertion
 			 :key ins-new-key))
 
     ;; Assign it markers ...
@@ -910,9 +910,9 @@ other parts of the query parts by SQL concatenation operator."
 	;; reference, numeric literal and string literal.
 	(let ((cn (pgqa-object-class-name node)))
 	  (when (or
-		 (eq cn 'pgqa-obj)
-		 (eq cn 'pgqa-number)
-		 (eq cn 'pgqa-string))
+		 (eq cn 'obj)
+		 (eq cn 'number)
+		 (eq cn 'string))
 	    (push node output)
 	    (aset context 2 output)))
       )

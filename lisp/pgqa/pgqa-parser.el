@@ -2100,7 +2100,7 @@ If QUOTED is non-nil, the query is quoted as an SQL string."
       ;; insertion seen. pgqa-dump-maybe-insertion can adjust it so that the
       ;; information is available for other nodes.
       (pgqa-dump pgqa-query-tree state 0
-		 (if quoted (make-instance string-to-query-context)))
+		 (if quoted (make-instance pgqa-string-to-query-context)))
 
       (delete-region start end)
 
