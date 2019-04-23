@@ -349,20 +349,4 @@
 (defun pgqa-gui-node (&rest fields)
   (apply 'make-instance pgqa-gui-node fields))
 
-(setq inst (make-instance pgqa-node-list :region 1))
-;;(print (pgqa-field-value inst 'prec))
-;;(print (pgqa-object-of-class-p inst 'node-list))
-;;(print (eq (pgqa-object-class-name inst) 'node-list))
-;;(print inst)
-;;(pgqa-dump-raw inst nil nil)
-;;(oset inst region 3)
-;;(print (oref inst region))
-
-;;(funcall (make-symbol "pgqa-walk-operator"))
-;;(funcall 'pgqa-walk-operator)
-;;(pgqa-walk-operator)
-
-;;(print (symbol-function 'pgqa-dump-raw-operator))
-;;(print pgqa-class-list)
-
 (provide 'pgqa-node)
