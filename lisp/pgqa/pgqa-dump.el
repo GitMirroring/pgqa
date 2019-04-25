@@ -630,7 +630,7 @@ indented."
 
 ;; Return the FROM-list subquery or nil if the entry is something else (table,
 ;; join, etc.).
-(defun pgqa-get-from-list-suquery (fe)
+(defun pgqa-get-from-list-subquery (fe)
   (if (and (eq (pgqa-object-class-name fe) 'from-list-entry)
 	    (string= (nref fe kind) "query"))
       (car (nref fe args)))
@@ -672,7 +672,7 @@ indented."
 
 	      (setq parens (pgqa-from-list-entry-needs-parens item nil))
 	      (setq is-join (= (length (nref item args)) 2))
-	      (setq fe-query (pgqa-get-from-list-suquery item))
+	      (setq fe-query (pgqa-get-from-list-subquery item))
 
 	      ;; XXX Can we do anything better than breaking the line if
 	      ;; parens is t but pgqa-clause-item-newline is nil?
@@ -766,7 +766,7 @@ indented."
 	(progn
 	  ;; If the node is query, it'll be handled by upper node, which is
 	  ;; responsible for parentheses and line breaks.
-	  (setq fe-query (pgqa-get-from-list-suquery node))
+	  (setq fe-query (pgqa-get-from-list-subquery node))
 	  (if (null fe-query)
 	      (pgqa-dump arg state indent context)))
       (progn
@@ -799,7 +799,7 @@ indented."
 
 	      (pgqa-deparse-string state "(" indent)))
 
-	(setq fe-query (pgqa-get-from-list-suquery arg))
+	(setq fe-query (pgqa-get-from-list-subquery arg))
 
 	(if fe-query
 	    (pgqa-dump-subquery fe-query state indent context)
@@ -849,7 +849,7 @@ indented."
 	    (if parens
 		(pgqa-deparse-string state "(" indent))
 
-	    (setq fe-query (pgqa-get-from-list-suquery arg))
+	    (setq fe-query (pgqa-get-from-list-subquery arg))
 
 	    (if fe-query
 		(pgqa-dump-subquery fe-query state indent context)
