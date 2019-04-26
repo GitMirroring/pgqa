@@ -202,6 +202,9 @@
   (if (field-boundp node 'alias)
       (pgqa-node-slot-to-lisp node state alias (1+ indent)))
 
+  (if (field-boundp node 'lateral)
+      (pgqa-simple-slot-to-lisp node state lateral (1+ indent)))
+
   (if (field-boundp node 'kind)
       (pgqa-simple-slot-to-lisp node state kind (1+ indent)))
 

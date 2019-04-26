@@ -1305,6 +1305,13 @@ whichever is available."
 	       ;; See target-list for comment about appending single-item list.
 	       (append $1 (list $3))
 	       )
+
+	      ((from-list ?, LATERAL from-list-entry)
+	       (let ((i $4))
+		 (nset i lateral t)
+		 (append $1 (list i))
+		 )
+	       )
 	      )
 
 	     (join-expr
@@ -1314,6 +1321,16 @@ whichever is available."
 			      :qual $5
 			      :region (pgqa-union-regions $region1 $1
 							  $region5 $5))
+	       )
+
+	      ((from-list-entry join-op LATERAL from-list-entry ON expr)
+	       (let ((r $4))
+		 (nset r lateral t)
+		 (make-instance pgqa-from-list-entry :args (list $1 r)
+				:kind $2
+				:qual $6
+				:region (pgqa-union-regions $region1 $1
+							    $region6 $6)))
 	       )
 
 	      ((?\( join-expr ?\))

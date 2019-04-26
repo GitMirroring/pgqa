@@ -193,7 +193,18 @@
 	    )
 	  )
 	)
-      (nset context problems out-list))
+      )
+
+    (if (and (nref node lateral)
+	     (string= (nref node kind) "table"))
+	(push
+	 (make-instance
+	  pgqa-problem
+	  :message "Table cannot be prepended with LATERAL keyword"
+	  :location (nref node region))
+	 out-list))
+
+    (nset context problems out-list)
     )
   )
 

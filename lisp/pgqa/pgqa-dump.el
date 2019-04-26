@@ -706,6 +706,9 @@ indented."
 		    )
 		)
 
+	      (if (nref item lateral)
+		  (pgqa-deparse-string state "LATERAL" indent))
+
 	      (if parens
 		  (pgqa-deparse-string state "(" indent))
 
@@ -824,13 +827,16 @@ indented."
 		(nset state next-space 0)
 		(pgqa-deparse-newline state indent)))
 
-	  (let ((kind (nref node kind)))
-	    (if kind
-		(pgqa-deparse-string state (upcase kind) indent)))
-	  (pgqa-deparse-string state "JOIN" indent)
+	  (let ((arg (nth 1 args)))
+	    (if (nref arg lateral)
+		(pgqa-deparse-string state "LATERAL" indent))
 
-	  ;; The right side of a join might require parentheses.
-	  (let* ((arg (nth 1 args)))
+	    (let ((kind (nref node kind)))
+	      (if kind
+		  (pgqa-deparse-string state (upcase kind) indent)))
+	    (pgqa-deparse-string state "JOIN" indent)
+
+	    ;; The right side of a join might require parentheses.
 	    (setq parens (pgqa-from-list-entry-needs-parens arg t))
 	    ;; XXX Can we do anything smarter than breaking the line if parens
 	    ;; is t but pgqa-join-newline is nil?

@@ -124,6 +124,9 @@
       ;; Instance of from-list-entry-alias.
       alias
 
+      ;; Is the entry prepended by LATERAL keyword?
+      (lateral . nil)
+
       ;; For a simple entry, the value is one of "table", "function", "query",
       ;; "values". For join it's "left", "right", "full" (nil implies inner
       ;; join as long as 'args has 2 elements).
