@@ -1857,7 +1857,7 @@ it's replaced."
 	(problems))
     ;; Perform query analysis.
     (setq context (make-instance pgqa-analyze-context))
-    (pgqa-walk pgqa-query-tree 'pgqa-analyze-node context)
+    (pgqa-walk pgqa-query-tree 'pgqa-analyze context)
     (setq problems (nref context problems))
     (setq nproblems (length problems))
 

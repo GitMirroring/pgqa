@@ -37,6 +37,7 @@
 ;;	4) list of methods, where the order is identical to the order of
 ;;	methods in preprocessed class, see below.
 
+(require 'pgqa-analyze)
 (require 'pgqa-node-impl)
 (require 'pgqa-dump-raw)
 

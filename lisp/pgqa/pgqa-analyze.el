@@ -128,14 +128,13 @@
       (user-error "%d problem(s) found in the query" (length problems)))
   )
 
-(defun pgqa-analyze-node (node context)
-  "Analyze query tree node and add error message / warning to the output list.
-
-Note that new errors are added to the beginning of the list as it seems to be
-cheaper. If the order matters, caller can simply call `reverse' on the result."
-
-  ;; If particular node subclass does not have this method defined, no
-  ;; analysis will take place.
+;; The entry point to call pgqa-analyze-... object method.
+(defun pgqa-analyze (node context)
+  (let* ((class (aref node pgqa-object-field-class))
+	 (methods (aref class pgqa-class-field-methods))
+	 (method (aref methods pgqa-class-method-analyze)))
+    (if method
+	(funcall method node context)))
   )
 
 (defun pgqa-analyze-from-list-entry (node context)
@@ -146,8 +145,8 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
     (when (string= (nref node kind) "query")
       (if (null (field-boundp node 'alias))
 	  (push
-	   (make-instance 'pgqa-problem
-			  :message "Subquery must have an alizs"
+	   (make-instance pgqa-problem
+			  :message "Subquery must have an alias"
 			  :location node)
 	   out-list))
       (let ((alias (nref node alias)))
@@ -164,7 +163,7 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 	    ;; output columns the query actually has.
 	    (while (and (null has-asterisk) cols-tmp)
 	      (let ((expr (nref (car cols-tmp) expr)))
-		(when (eq (pgqa-object-class expr) 'pgqa-obj)
+		(when (eq (pgqa-object-class-name expr) 'obj)
 		  (dolist (e (nref expr args))
 		    (if (string= e "*")
 			(setq has-asterisk t))
@@ -182,7 +181,7 @@ cheaper. If the order matters, caller can simply call `reverse' on the result."
 		     ncols-query)
 		    (push
 		     (make-instance
-		      'pgqa-problem
+		      pgqa-problem
 		      :message
 		      (format
 		       "Subquery has %d columns available but %d columns specified in the alias"

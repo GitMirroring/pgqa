@@ -22,7 +22,6 @@
 (require 'pgqa-dump)
 (require 'pgqa-node)
 (require 'pgqa-parser)
-(require 'pgqa-analyze)
 ;; pgqa-dump-raw contains macros.
 (eval-when-compile
   (require 'pgqa-dump-raw)
