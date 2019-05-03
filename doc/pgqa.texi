@@ -406,6 +406,11 @@ ORDER BY
 be set.
 
 @noindent
+Note that if @code{FROM} list entry is in parentheses (e.g. subquery),
+and if @code{pgqa-multiline-query} is set, it will start on a new line
+regardless the @code{pgqa-clause-item-newline} setting.
+
+@noindent
 @code{pgqa-multiline-join} setting ensures that @code{JOIN} keyword is
 always printed on a new line, following the appropriate indentation:
 
@@ -461,6 +466,11 @@ ORDER BY
 @noindent
 @code{pgqa-join-newline} requires @code{pgqa-multiline-join} to be
 set.
+
+@noindent
+Note that if the right side of the join is in parentheses
+(e.g. subquery), and if @code{pgqa-multiline-query} is set, it will
+start on a new line regardless the @code{pgqa-join-newline} setting.
 
 @noindent
 If @code{pgqa-join-on-newline} is enabled, the @code{ON} clause of a
