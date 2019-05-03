@@ -60,6 +60,14 @@ Can only be set if `pgqa-multiline-join' variable is set."
   :group 'pgqa
 )
 
+(defcustom pgqa-join-on-newline nil
+  "If non-nil, the ON clause of JOIN is printed on a new line. Extra indentation
+is given to the ON clause relative to the JOIN.
+
+Can only be set if `pgqa-join-newline' is set."
+  :type 'boolean
+  :group 'pgqa)
+
 (defcustom pgqa-clause-newline nil
   "If non-nil, each query clause starts on a new line
 
@@ -130,6 +138,10 @@ Can only be set if `pgqa-multiline-query' is set."
   (if pgqa-join-newline
       (if (null pgqa-multiline-join)
 	  (user-error "`pgqa-join-newline' requires `pgqa-multiline-join'")))
+
+  (if pgqa-join-on-newline
+      (if (null pgqa-multiline-join)
+	  (user-error "`pgqa-join-on-newline' requires `pgqa-multiline-join'")))
 
   (if pgqa-multiline-case-branch
       (if (null pgqa-multiline-case)
@@ -872,10 +884,16 @@ indented."
 	    (if (field-boundp arg 'alias)
 		(pgqa-dump (nref arg alias) state indent context)))
 
-	  (pgqa-deparse-string state "ON" indent)
+	  (let ((indent-on))
+	    (setq indent-on (if pgqa-multiline-join (1+ indent) indent))
 
-	  (pgqa-dump (nref node qual) state
-		     (if pgqa-multiline-join (1+ indent) indent) context)))
+	    (when pgqa-join-on-newline
+	      (pgqa-deparse-newline state indent-on)
+	      (nset state next-space 0))
+
+	    (pgqa-deparse-string state "ON" indent-on)
+
+	    (pgqa-dump (nref node qual) state indent-on context))))
     )
   (pgqa-dump-end node state))
 

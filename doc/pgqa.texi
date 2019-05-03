@@ -463,6 +463,36 @@ ORDER BY
 set.
 
 @noindent
+If @code{pgqa-join-on-newline} is enabled, the @code{ON} clause of a
+join starts on a new line, indented one more level than the
+@code{JOIN} itself:
+
+@example
+@group
+SELECT
+    p.name,
+    l.name,
+    r.version,
+    r.date
+FROM
+    projects AS p
+    JOIN licenses AS l
+        ON l.id = p.license_id
+    JOIN releases AS r
+        ON r.project_id = p.id
+WHERE
+    r.date <= '2012-06-30' AND p.name LIKE '%GNU%'
+ORDER BY
+    r.date,
+    p.name;
+@end group
+@end example
+
+@noindent
+@code{pgqa-join-on-newline} requires @code{pgqa-multiline-join} to be
+set.
+
+@noindent
 If @code{pgqa-clause-keyword-right} is enabled, the clause keywords
 are right-aligned:
 
@@ -481,7 +511,6 @@ are right-aligned:
 @code{pgqa-clause-keyword-right} requires @code{pgqa-multiline-query}
 to be set.
 
-@page
 @noindent
 If @code{pgqa-multiline-case} is enabled, each branch of @code{CASE}
 expression is printed on a new line:
