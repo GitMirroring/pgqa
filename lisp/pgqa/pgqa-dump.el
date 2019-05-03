@@ -686,7 +686,8 @@ indented."
 		     (and (= i 0) pgqa-clause-newline)
 		     (and
 		      (> i 0)
-		      (or (and parens pgqa-multiline-query) pgqa-clause-item-newline
+		      (or (and parens pgqa-multiline-query)
+			  pgqa-clause-item-newline
 			  (and is-join pgqa-join-newline))
 		      (null (nref state line-empty)))))
 
