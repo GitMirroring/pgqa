@@ -833,67 +833,64 @@ indented."
 	)
       )
 
-    (if is-join
-	(progn
-	  (if pgqa-multiline-join
-	      (progn
-		(nset state next-space 0)
-		(pgqa-deparse-newline state indent)))
+    (when is-join
+      (if pgqa-multiline-join
+	  (progn
+	    (nset state next-space 0)
+	    (pgqa-deparse-newline state indent)))
 
-	  (let ((arg (nth 1 args)))
-	    (if (nref arg lateral)
-		(pgqa-deparse-string state "LATERAL" indent))
+      (let ((arg (nth 1 args)))
+	(if (nref arg lateral)
+	    (pgqa-deparse-string state "LATERAL" indent))
 
-	    (let ((kind (nref node kind)))
-	      (if kind
-		  (pgqa-deparse-string state (upcase kind) indent)))
-	    (pgqa-deparse-string state "JOIN" indent)
+	(let ((kind (nref node kind)))
+	  (if kind
+	      (pgqa-deparse-string state (upcase kind) indent)))
+	(pgqa-deparse-string state "JOIN" indent)
 
-	    ;; The right side of a join might require parentheses.
-	    (setq parens (pgqa-from-list-entry-needs-parens arg t))
-	    ;; XXX Can we do anything smarter than breaking the line if parens
-	    ;; is t but pgqa-join-newline is nil?
-	    (setq newline
-		  (and pgqa-multiline-query
-		       (or parens pgqa-join-newline)
-		       ;; Only break the line if it hasn't just happened for
-		       ;; any reason.
-		       (null (nref state line-empty))))
+	;; The right side of a join might require parentheses.
+	(setq parens (pgqa-from-list-entry-needs-parens arg t))
+	;; XXX Can we do anything smarter than breaking the line if parens is
+	;; t but pgqa-join-newline is nil?
+	(setq newline
+	      (and pgqa-multiline-query
+		   (or parens pgqa-join-newline)
+		   ;; Only break the line if it hasn't just happened for any
+		   ;; reason.
+		   (null (nref state line-empty))))
 
-	    (if newline
-		(progn
-		  (nset state next-space 0)
-		  (pgqa-deparse-newline state indent)))
+	(when newline
+	  (nset state next-space 0)
+	  (pgqa-deparse-newline state indent))
 
-	    (if parens
-		(pgqa-deparse-string state "(" indent))
+	(if parens
+	    (pgqa-deparse-string state "(" indent))
 
-	    (setq fe-query (pgqa-get-from-list-subquery arg))
+	(setq fe-query (pgqa-get-from-list-subquery arg))
 
-	    (if fe-query
-		(pgqa-dump-subquery fe-query state indent context)
-	      (pgqa-dump arg state indent context))
+	(if fe-query
+	    (pgqa-dump-subquery fe-query state indent context)
+	  (pgqa-dump arg state indent context))
 
-	    (if parens
-		(progn
-		  (nset state next-space 0)
-		  (pgqa-deparse-string state ")" indent)))
+	(when parens
+	  (nset state next-space 0)
+	  (pgqa-deparse-string state ")" indent))
 
-	    ;; pgqa-dump-subquery couldn't print the alias because thus
-	    ;; it'd appear inside the parentheses.
-	    (if (field-boundp arg 'alias)
-		(pgqa-dump (nref arg alias) state indent context)))
+	;; pgqa-dump-subquery couldn't print the alias because thus it'd
+	;; appear inside the parentheses.
+	(if (field-boundp arg 'alias)
+	    (pgqa-dump (nref arg alias) state indent context)))
 
-	  (let ((indent-on))
-	    (setq indent-on (if pgqa-multiline-join (1+ indent) indent))
+      (let ((indent-on))
+	(setq indent-on (if pgqa-multiline-join (1+ indent) indent))
 
-	    (when pgqa-join-on-newline
-	      (pgqa-deparse-newline state indent-on)
-	      (nset state next-space 0))
+	(when pgqa-join-on-newline
+	  (pgqa-deparse-newline state indent-on)
+	  (nset state next-space 0))
 
-	    (pgqa-deparse-string state "ON" indent-on)
+	(pgqa-deparse-string state "ON" indent-on)
 
-	    (pgqa-dump (nref node qual) state indent-on context))))
+	(pgqa-dump (nref node qual) state indent-on context)))
     )
   (pgqa-dump-end node state))
 
