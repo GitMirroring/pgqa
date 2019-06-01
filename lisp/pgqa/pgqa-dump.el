@@ -439,12 +439,6 @@ indented."
 	  (if (and (null pgqa-clause-newline) (< nspaces 1))
 	      (error "indent-top-expr is too low"))
 
-	  ;; No extra space if the next text would exceed fill-column.
-	  (if (and
-	       fill-column
-	       (>= (+ (nref state next-column) nspaces) fill-column))
-	      (setq nspaces 1))
-
 	  ;; Shorten the space so that the expression (most likely column
 	  ;; list) starts at the same position as the other expressions
 	  ;; (e.g. table list).
