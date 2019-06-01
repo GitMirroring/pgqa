@@ -455,9 +455,8 @@ indented."
 		(setq nspaces 1)))))
 
     ;; If the clause keyword should be right-aligned, put the space in front
-    ;; of it. but leave 1 to be written between the keyword and the actual
-    ;; clause expression.
-    (when (and nspaces (> nspaces 1) pgqa-clause-keyword-right)
+    ;; of it.
+    (when pgqa-clause-keyword-right
       ;; If the clause should appear on the same line as the keyword, retain
       ;; one space to separate them. If the clause starts at a new line, use
       ;; the whole nspaces for the right alignment.
