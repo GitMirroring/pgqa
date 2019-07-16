@@ -294,11 +294,16 @@ In order to get a query formatted, run GNU Emacs this way (query.sql
 is the file containing your SQL query):
 
 @example
-emacs -batch --insert query.sql -l pgqa.el -f pgqa-format-query-batch
+emacs -batch --insert query.sql --script ~/.gnu-emacs-custom \
+-l pgqa.el -f pgqa-format-query-batch
 @end example
 
 @noindent
-The formatted query will be sent to the standard output.
+The formatted query will be sent to the standard output. Since GNU
+Emacs does not load the init file when started in batch mode, the
+@code{--script ~/.gnu-emacs-custom} option needs to be passed to
+ensure that formatting customizations (@pxref{Formatting
+Customization}) take effect.
 
 @node Formatting Customization
 @section Customization
